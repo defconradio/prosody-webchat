@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   HANDOFF_STORAGE_KEY,
   defaultWebSocketUrl,
@@ -117,4 +118,33 @@ test('buildConverseOptions applies validated split-hosting overrides and rejects
   assert.throws(() => buildConverseOptions({ defaultDomain: 'bad host!' }, loc));
   assert.throws(() => buildConverseOptions({ defaultRoom: 'not-a-jid' }, loc));
   assert.equal(buildConverseOptions({ theme: 'unknown-theme' }, loc).theme, 'classic');
+});
+
+test('the Converse.js bundle is loaded as an ES module', () => {
+  // Converse.js 14 is published as ESM only ("type": "module" in its package.json).
+  // Loading it with a classic <script> tag throws "Cannot use 'import.meta' outside
+  // a module" before it can assign window.converse, which made the client report
+  // "Converse.js bundle not installed" even though the bundle was present.
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  const converseTags = html.match(/<script[^>]*converse\.min\.js[^>]*>/g) ?? [];
+
+  assert.equal(converseTags.length, 1, 'expected exactly one Converse.js script tag');
+  assert.match(
+    converseTags[0],
+    /type=["']module["']/,
+    'Converse.js must be loaded with type="module"'
+  );
+  assert.doesNotMatch(
+    converseTags[0],
+    /\sdefer\b/,
+    'type="module" scripts are deferred already; defer is redundant'
+  );
+});
+
+test('the client waits for the Converse.js global instead of assuming a load order', () => {
+  // main.js does not import the bundle, so the module system's ordering guarantees
+  // do not apply to it. It must poll for the global instead.
+  const src = readFileSync(new URL('../web/main.js', import.meta.url), 'utf8');
+  assert.match(src, /converseBundleReady/);
+  assert.match(src, /await converseBundleReady\(\)/);
 });
