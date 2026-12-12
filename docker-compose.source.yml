@@ -1,0 +1,11 @@
+# Optional override that builds Prosody directly from the official Mercurial source repository
+# (https://hg.prosody.im/) instead of pulling the prebuilt prosodyim/prosody image:
+#   docker compose -f docker-compose.yml -f docker-compose.source.yml up -d --build
+services:
+  prosody:
+    image: prosody-local:source
+    build:
+      context: ./server
+      dockerfile: Dockerfile.source
+      args:
+        PROSODY_BRANCH: "13.0"

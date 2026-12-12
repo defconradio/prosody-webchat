@@ -1,0 +1,36 @@
+# Builds Prosody XMPP from its official Mercurial repository (https://hg.prosody.im/).
+# Prosody hosts core server source in Mercurial rather than a primary GitHub repo.
+FROM debian:bookworm-slim
+
+ARG PROSODY_BRANCH=13.0
+ARG PROSODY_REPO=https://hg.prosody.im/${PROSODY_BRANCH}
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential \
+      ca-certificates \
+      libicu-dev \
+      libidn11-dev \
+      liblua5.4-dev \
+      libssl-dev \
+      lua5.4 \
+      lua-bit32 \
+      lua-expat \
+      lua-filesystem \
+      lua-sec \
+      lua-socket \
+      lua-unbound \
+      mercurial \
+    && hg clone --noninteractive "${PROSODY_REPO}" /usr/src/prosody \
+    && cd /usr/src/prosody \
+    && ./configure --prefix=/usr --sysconfdir=/etc/prosody --datadir=/var/lib/prosody --with-lua-include=/usr/include/lua5.4 \
+    && make -j"$(nproc)" \
+    && make install \
+    && useradd --system --home-dir /var/lib/prosody --shell /usr/sbin/nologin prosody \
+    && mkdir -p /var/lib/prosody /var/run/prosody /etc/prosody/certs \
+    && chown -R prosody:prosody /var/lib/prosody /var/run/prosody \
+    && rm -rf /usr/src/prosody \
+    && apt-get purge -y --auto-remove build-essential mercurial \
+    && rm -rf /var/lib/apt/lists/*
+
+EXPOSE 5222 5269 5280
+CMD ["prosody", "-F"]

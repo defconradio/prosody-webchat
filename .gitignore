@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+data/
+certs/
+caddy-data/
+caddy-config/
+.DS_Store
+*.log

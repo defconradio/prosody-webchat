@@ -1,0 +1,20 @@
+:8080 {
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	@websocket path /xmpp-websocket
+	handle @websocket {
+		reverse_proxy prosody:5280 {
+			header_up Host localhost
+			header_up X-Forwarded-Proto http
+		}
+	}
+
+	handle {
+		root * /srv/web
+		file_server
+	}
+}

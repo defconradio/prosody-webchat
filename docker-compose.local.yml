@@ -1,0 +1,21 @@
+# Local loopback-only override for testing without a domain or TLS certificate:
+#   cp .env.example .env
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+#   open http://127.0.0.1:8080
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./server/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - ./web:/srv/web:ro
+
+  prosody:
+    ports: !override
+      - "127.0.0.1:5222:5222"
+    environment:
+      XMPP_DOMAIN: localhost
+      MUC_DOMAIN: conference.localhost
+      ADMIN_JID: admin@localhost
+      WEB_ORIGIN: http://127.0.0.1:8080,http://localhost:8080
+      ALLOW_S2S: "false"
