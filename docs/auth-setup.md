@@ -30,6 +30,19 @@ It is served only on Prosody's private internal port `5280` (`xmpp_net`), and `s
    > ["localhost","xmpp-lat.firebaseapp.com","xmpp-lat.web.app","xmpp.lat","www.xmpp.lat"]
    > ```
    > `xmpp-lat.firebaseapp.com` and `xmpp-lat.web.app` are added automatically by Firebase for the project's own hosting. The **MUC domain is deliberately absent** — `conference.xmpp.lat` is a Prosody-internal component name, not a browser origin, so it must never be added here.
+
+   > **Verify the enabled providers from the command line.** The `/account/` page renders a **"Continue with Google"** button (`signInWithPopup` with `GoogleAuthProvider`), and a disabled provider fails only at click time — not at page load or build time. Read the IdP configuration back with a service-account access token:
+   > ```bash
+   > curl -sS "https://identitytoolkit.googleapis.com/v2/projects/${PROJECT_ID}/defaultSupportedIdpConfigs" \
+   >   -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq '.defaultSupportedIdpConfigs[].name'
+   > ```
+   > **Live value for `xmpp-lat`:**
+   > ```json
+   > ["projects/195087727816/defaultSupportedIdpConfigs/google.com"]   // enabled: true
+   > ```
+   > `email` (password required) is enabled as well, confirmed via `/config` → `signIn.email`. Note that the `/config` endpoint does **not** list Google — a single-provider project still needs the separate `defaultSupportedIdpConfigs` call to confirm it.
+   >
+   > The response includes the OAuth `clientId` and `clientSecret`. Treat it as a credential: do not paste the output into chat, tickets or logs.
 4. In **Google Cloud Console → APIs & Services → Credentials**, verify that your Web OAuth 2.0 client includes the exact Firebase handler callback URI:
    ```text
    https://<your-firebase-project-id>.firebaseapp.com/__/auth/handler
@@ -40,8 +53,10 @@ It is served only on Prosody's private internal port `5280` (`xmpp_net`), and `s
    ```bash
    mkdir -p secrets
    chmod 700 secrets
-   chmod 600 secrets/firebase-sa.json
+   chmod 640 secrets/firebase-sa.json
+   chown 1000:1000 secrets/firebase-sa.json   # auth-bridge runs as uid 1000 (node)
    ```
+   The filename is free-form — the Compose file mounts it at the fixed container path `/run/secrets/firebase-sa.json`, so only the `FIREBASE_SA_JSON` value in `.env` must match. See §6 for the ownership detail; **`600` owned by your own user will crash-loop `auth-bridge` with `EACCES`.**
 
 ## 2. Firestore database & security rules
 
@@ -90,6 +105,24 @@ image: prosodyim/prosody:13.0
 | Upstream release line | Prosody **13.0** — the current stable major release |
 
 `13.0` is the newest stable line: `trunk` is build `2118 (2026-12-10)`, i.e. a rolling development snapshot that is *newer* than the `13.0` image but is **not** a release.
+
+### Are we on the latest?
+
+**Yes — `13.0` is current, and there is nothing newer to move to.**
+
+| Source | Latest | Date |
+|---|---|---|
+| `prosodyim/prosody` stable tag | **`13.0`** | 2026-12-03 |
+| `prosodyim/prosody` rolling tag | `trunk` | 2026-12-11 |
+| Docker Hub tags published | `trunk`, `13.0`, `0.12`, `0.11` | — |
+
+Docker Hub is authoritative here: the image repository publishes **no other stable tag**. The only reasons to move are (a) a `13.1`/`14.0` tag appearing, or (b) explicitly accepting a nightly by switching to `trunk` — which is deliberately *not* recommended for this deployment, because `trunk` can change configuration semantics between builds and this stack has already been broken once by a Prosody version/config mismatch.
+
+Re-check with:
+```bash
+curl -sS "https://hub.docker.com/v2/repositories/prosodyim/prosody/tags?page_size=25" \
+  | jq -r '.results[] | "\(.name)\t\(.last_updated)"' | sort
+```
 
 ### Checking what you are running
 
