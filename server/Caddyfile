@@ -35,6 +35,17 @@
 		respond 404
 	}
 
+	# Prosody's altconnect module advertises the WebSocket endpoint via
+	# /.well-known/host-meta (XEP-0156). Clients fetch it to discover the
+	# socket, so it must be proxied through rather than 404ing.
+	@well_known path /.well-known/*
+	handle @well_known {
+		reverse_proxy prosody:5280 {
+			header_up Host {$XMPP_DOMAIN:{host}}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
 	@websocket path /xmpp-websocket
 	handle @websocket {
 		reverse_proxy prosody:5280 {
@@ -75,7 +86,10 @@
 
 	handle {
 		# Converse.js/Lit requires 'unsafe-inline' for component stylesheets; scripts remain strictly self-hosted.
-		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		# 'wasm-unsafe-eval' is needed for the self-hosted OMEMO crypto (curve25519_compiled.wasm).
+		# It only permits WebAssembly compilation, not eval() of JavaScript, and the wasm file is
+		# served from this origin rather than a CDN.
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		root * /srv/web
 		file_server
 	}
