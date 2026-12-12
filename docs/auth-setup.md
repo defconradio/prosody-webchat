@@ -259,7 +259,96 @@ Run it every 10 minutes via `crontab -e` on the VPS (adjust `/opt/prosody-webcha
 
 > The log directory must be writable by the deploying user (the `deploy` user cannot write to `/var/log`), so use a path inside the clone and `mkdir -p logs` beforehand.
 
-## 8. Password model note for community members
+## 8. Backups
+
+`prosody_data` is the **only** place on the host that holds user data, and until this script existed there was no backup of it at all. Losing that volume means losing every account, handle mapping and MAM archive, and it cannot be rebuilt from Firebase — Firebase holds credentials, not XMPP password hashes.
+
+| Volume | Contains | Recoverable without a backup? |
+|---|---|---|
+| `prosody_data` | Salted XMPP password hashes (`accounts/`), admin roles (`account_roles/`), MAM archives, XEP-0363 uploaded files, upload quota counters | **No** — users would have to re-register and re-claim handles |
+| `caddy_data` | Let's Encrypt certificates and the ACME account key | Yes, but re-issuing hits Let's Encrypt rate limits |
+| Host `.env` + `secrets/` | Provisioning token, Resend and Turnstile keys, Firebase service account | **No** |
+
+### One-time setup
+
+```bash
+mkdir -p ~/.config/prosody-webchat
+openssl rand -base64 48 > ~/.config/prosody-webchat/backup.passphrase
+chmod 600 ~/.config/prosody-webchat/backup.passphrase
+```
+
+> **Losing the passphrase makes every archive permanently unreadable.** It is not recoverable and it is not stored anywhere else. Copy it to a password manager or offline medium **before** relying on any backup — an unreadable backup is worse than no backup, because it creates false confidence.
+
+### Taking a backup
+
+```bash
+./scripts/backup.sh backup      # write an encrypted archive to ./backups
+./scripts/backup.sh list        # list local archives, oldest first
+./scripts/backup.sh verify <file>   # decrypt and check structure + sha256
+./scripts/backup.sh restore <file>  # restore prosody_data (stops Prosody first)
+```
+
+`backup` archives `prosody_data`, `caddy_data` and the host config, encrypts with **gpg AES256** (`--s2k-digest-algo SHA512`), verifies what it just wrote, and prunes to the newest 14 archives.
+
+Notes on the implementation:
+
+- `tar` runs inside the pinned `prosodyim/prosody:13.0` image, which already carries `tar`, `find`, `chown` and is already local — no extra image is pulled. The container runs as root so it can read `/etc/prosody/certs`, which is mode `0700 prosody:ssl-cert`.
+- `tar` output is piped through `gzip` on the **host**, and gpg encrypts with `--compress-algo none` so the payload is not compressed twice.
+- The Prosody unix socket (`prosody.sock`) cannot be archived. `tar` prints `socket ignored` and exits `0` — the message is expected and harmless.
+- Archives are written to a `.part` file and only renamed after verification, so an interrupted run cannot leave a truncated file that looks like a valid backup.
+- A `.sha256` sidecar is written next to each archive and checked by `verify`.
+
+### Scheduling
+
+```cron
+17 3 * * * cd /home/deploy/prosody-webchat && ./scripts/backup.sh backup >> /home/deploy/prosody-webchat/logs/backup.log 2>&1
+```
+
+Adjust the clone path. `mkdir -p logs` first — the deploying user cannot write to `/var/log`.
+
+Override the defaults with `BACKUP_DIR`, `BACKUP_PASSPHRASE_FILE` and `BACKUP_RETENTION` (defaults: `./backups`, `~/.config/prosody-webchat/backup.passphrase`, `14`).
+
+### Off-host copy (this is the part that matters)
+
+A backup on the same disk as the data does not survive disk failure, ransomware, or a `rm -rf` mistake. Add a second step that copies archives somewhere else:
+
+```bash
+# example: pull archives from the VPS to a local machine
+rsync -av --remove-source-files bashrack:~/prosody-webchat/backups/ ~/prosody-backups/
+
+# or push from the VPS with rclone to object storage
+rclone copy ~/prosody-webchat/backups/ remote:prosody-backups/
+```
+
+Do **not** use `--remove-source-files` unless you have confirmed the destination copy verifies. Leave local retention slightly higher than remote retention so a failed copy is visible before the local archive is pruned.
+
+### Restore procedure
+
+`restore` verifies the archive **before** stopping anything, then stops Prosody, wipes and repopulates `prosody_data` with the correct ownership (`100:102`), restarts, and smoke-tests with `prosodyctl about`. If the archive is corrupt it fails without touching the running service.
+
+```bash
+./scripts/backup.sh restore backups/prosody-webchat-20261212T205320.tar.gz.gpg
+./scripts/xmpp-ctl.sh status
+docker compose exec -T prosody prosodyctl shell <<< 'user:list("xmpp.lat")'
+```
+
+Then confirm a real account can still authenticate — a restore that returns account files with the wrong ownership will list users but fail login.
+
+> **`restore` recovers `prosody_data` only.** `caddy_data` and the host config are in the archive for manual recovery: extract with `gpg -d <file> | tar xzf - -C <dir>` and copy `caddy_data/` or `host/` back yourself. This is deliberate — overwriting `.env` or the certificates automatically during an emergency is more likely to hurt than help.
+
+### Restore drill
+
+A backup that has never been restored is a hypothesis, not a backup. The procedure above was validated end to end: the volume was wiped to zero files, restored from an archive, and the resulting `accounts/admin.dat` and `account_roles/admin.dat` matched the pre-wipe **md5sums exactly** with ownership `prosody:prosody`. Repeat this against a scratch volume after any change to this script:
+
+```bash
+# worst case is data loss, so test it before you need it
+docker compose stop prosody
+docker run --rm --entrypoint sh -v prosody-webchat_prosody_data:/d prosodyim/prosody:13.0 \
+  -c 'find /d -mindepth 1 -delete'
+./scripts/backup.sh restore backups/<newest>.tar.gz.gpg
+```
+
+## 9. Password model note for community members
 
 - **Forgot web account password** resets the **Firebase portal login only**; it does **not** alter an already-issued XMPP chat app-password.
 - **Rotate XMPP password** (inside `/account/`) generates a fresh 24-byte random app-password, disconnects all currently connected browsers/phones/desktop clients, displays the new password once, and never stores it in plain text.

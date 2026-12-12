@@ -7,6 +7,7 @@ node_modules/
 auth-bridge/node_modules/
 web/vendor/converse/
 logs/
+backups/
 data/
 certs/
 caddy-data/
