@@ -1,3 +1,18 @@
+# XEP-0363 file share handler. Used by both the apex (legacy slots, kept until
+# they expire 7 days after the switch) and the dedicated upload origin below.
+# Uploaded files are user-controlled, so they are always served as an opaque
+# download from an origin that never runs the chat client.
+(file_share_handler) {
+	# Sandbox uploaded user files so HTML/SVG uploads can never execute scripts on this origin.
+	header Content-Security-Policy "default-src 'none'; sandbox"
+	header X-Content-Type-Options "nosniff"
+	header Content-Disposition "attachment"
+	reverse_proxy prosody:5280 {
+		header_up Host {$UPLOAD_DOMAIN}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
@@ -24,16 +39,12 @@
 		}
 	}
 
+	# Kept after moving uploads to their own origin: Prosody advertises upload
+	# URLs that expire after 7 days, so slots issued before the switch must keep
+	# resolving until they lapse.
 	@file_share path /file_share/*
 	handle @file_share {
-		# Sandbox uploaded user files so HTML/SVG uploads can never execute scripts on this origin.
-		header Content-Security-Policy "default-src 'none'; sandbox"
-		header X-Content-Type-Options "nosniff"
-		header Content-Disposition "attachment"
-		reverse_proxy prosody:5280 {
-			header_up Host {$UPLOAD_DOMAIN}
-			header_up X-Forwarded-Proto {scheme}
-		}
+		import file_share_handler
 	}
 
 	# Stateless Firebase Auth + Resend signup bridge (no response caching for one-time credentials).
@@ -71,4 +82,30 @@
 # Only emitted when SITE_ADDRESS is an apex domain (i.e. it has no "www." prefix).
 www.{$SITE_ADDRESS} {
 	redir https://{$SITE_ADDRESS}{uri} 308
+}
+
+# Dedicated origin for uploaded files, so a malicious upload can never execute
+# script on the origin that hosts the Converse.js client. Prosody advertises
+# this host because PUBLIC_BASE_URL points at it.
+# UPLOAD_DOMAIN must differ from SITE_ADDRESS; Caddy rejects duplicate site
+# addresses at startup.
+{$UPLOAD_DOMAIN:upload.chat.example.com} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	@file_share path /file_share/*
+	handle @file_share {
+		import file_share_handler
+	}
+
+	# Nothing else is served from this origin.
+	handle {
+		respond 404
+	}
 }
