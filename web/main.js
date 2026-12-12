@@ -19,8 +19,31 @@ function showNotice(title, message, commandText = '') {
   noticeEl.hidden = false;
 }
 
+// Converse.js 14 is an ES module, so it is loaded with <script type="module">.
+// Module scripts are deferred and run in document order, but main.js does not
+// import the bundle, so its execution is not ordered against it by the module
+// system. Wait for the global to appear instead of assuming a load order.
+function converseBundleReady(timeoutMs = 15000) {
+  if (window.converse && typeof window.converse.initialize === 'function') {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const deadline = Date.now() + timeoutMs;
+    const poll = () => {
+      if (window.converse && typeof window.converse.initialize === 'function') {
+        resolve(true);
+      } else if (Date.now() >= deadline) {
+        resolve(false);
+      } else {
+        setTimeout(poll, 50);
+      }
+    };
+    poll();
+  });
+}
+
 async function start() {
-  if (!window.converse || typeof window.converse.initialize !== 'function') {
+  if (!(await converseBundleReady())) {
     showNotice(
       'Converse.js bundle not installed',
       'Run the pinned release fetcher on your host (or CI step for GitHub Pages) to download and verify Converse.js into web/vendor/converse/, then reload this page.',
