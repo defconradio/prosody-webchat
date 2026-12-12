@@ -29,7 +29,11 @@
   </main>
 
   <script src="./config.js"></script>
-  <script src="./vendor/converse/converse.min.js" defer></script>
+  <!-- Converse.js 14 ships as an ES module only ("type": "module" in its package.json).
+       Loading it with a classic <script> tag throws "Cannot use 'import.meta' outside a
+       module" before it can assign window.converse, which made the app report
+       "Converse.js bundle not installed". -->
+  <script type="module" src="./vendor/converse/converse.min.js"></script>
   <script type="module" src="./main.js"></script>
 </body>
 </html>
