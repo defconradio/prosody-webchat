@@ -7,16 +7,67 @@
 - [x] Unused `/http-bind` (BOSH) and `/internal_provision/*` explicitly blocked (`404`) at Caddy.
 - [x] Configurable MAM retention via `MAM_RETENTION` (including `off` to disable server-side archiving).
 - [x] Stateless `auth-bridge` (`POST /send-verification`, `POST /send-reset`, `POST /claim-handle`, `POST /rotate-password`) with `verifyIdToken(idToken, true)`, transactional Firestore handle locking + rollback, persistent Firestore email cooldowns, generic `200` reset responses, and optional Cloudflare Turnstile verification.
-- [x] Revocation/deletion sync script (`./scripts/xmpp-ctl.sh sync-revocations`) that deletes Prosody accounts, disconnects active sessions, and permanently tombstones `handles/{localpart}` as `status: "revoked"`.
+- [x] Revocation/deletion sync script (`./scripts/xmpp-ctl.sh sync-revocations`) that deletes Prosody accounts, disconnects active sessions, and permanently tombstones `handles/{localpart}` as `status: "revoked"`. Scheduled every 10 minutes via `crontab`.
 - [x] Least-privilege `firestore.rules` (`users/{uid}` owner-read-only, `handles/*` and `rate_limits/*` deny-all).
 - [x] Isolated `/account/` portal with scoped Caddy CSP so Converse.js on `/` remains locked to `script-src 'self'`.
 - [x] Single-use `sessionStorage` handoff for immediate sign-in right after claiming or rotating a password.
+- [x] Production deployment on `xmpp.lat` with automatic Let's Encrypt HTTPS, verified end to end (signup → email → handle claim → Prosody account → XMPP SASL login).
+
+## Bugs fixed during the production rollout
+
+Kept here so they are not reintroduced.
+
+- [x] **Prosody image tag.** `prosodyim/prosody:latest` does not exist (published tags: `trunk`, `13.0`, `0.12`, `0.11`). Pinned to `13.0`. See `docs/auth-setup.md` §5.
+- [x] **`cross_domain_websocket` is a no-op in Prosody 13.** It is only logged as deprecated and never enforced, which silently left WebSocket CORS unenforced. Replaced with `http_cors_override`.
+- [x] **`plugin_paths` pointed at a non-existent directory**, so the custom `internal_provision` module was never loaded by Prosody 13.
+- [x] **Firebase service account ownership.** `auth-bridge` runs as uid `1000` (`node`) while the host file was owned by the deploying user, so the container crash-looped with `EACCES`. The secret must be readable by uid `1000` and the container recreated afterwards.
+- [x] **`xmpp-ctl.sh sync-revocations --dry-run` was ignored.** The branch shifted arguments twice, discarding `--dry-run`, so every scheduled run reported `dryRun:false` and would have **deleted live accounts**. Fixed and covered by the manual dry-run procedure.
+- [x] **`www.<domain>` had no certificate**, causing a TLS handshake failure. Caddy now issues a certificate for the `www` variant and 308-redirects it to the canonical apex.
+- [x] **Documented test command was broken.** `web/bootstrap.js` uses ESM `export` but the repo had no root `package.json`, so Node treated `.js` as CommonJS and `node --test scripts/converse-config.test.mjs` failed on Node 18. Added a root `package.json` with `"type": "module"`.
 
 ## Planned / optional follow-ups
 
-- [ ] **Per-device XMPP tokens (Option B):** Replace the single shared app-password with short-lived session tokens for Converse.js plus per-device revocable app-passwords for native apps (`mod_auth_http_async` / `mod_auth_oauthbearer`) so rotating one browser does not disconnect mobile devices.
-- [ ] **OMEMO end-to-end encryption (optional):** Bundle and integrity-verify a pinned `libsignal-protocol` build for browser-side OMEMO inside Converse.js (native apps already ship it built in).
-- [ ] **Dedicated upload origin (optional hardening):** Move XEP-0363 file sharing from `https://<SITE_ADDRESS>/file_share/` to its own `https://upload.<domain>/` virtual host in addition to the existing CSP `sandbox` + `attachment` headers.
-- [ ] **Automated encrypted backups:** Schedule encrypted daily snapshots of `prosody_data` (which holds salted XMPP password hashes and chat data).
-- [ ] **Converse.js upgrades:** Periodically bump `CONVERSE_VERSION` and `CONVERSE_SHA512` in `scripts/fetch-converse.sh` and re-run it before redeploying.
-- [ ] **Voice/video calls (optional):** Deploy `coturn` (STUN/TURN) and enable Prosody's `mod_turn_external` for Jingle calls on native clients.
+Ordered by value per unit of effort.
+
+- [ ] **Automated encrypted backups** — *highest value, no code needed.*
+  `prosody_data` holds salted XMPP password hashes plus chat data and MAM archives, and it is the only place on the VPS where any user data lives. There is currently **no backup at all**; losing the volume means losing every account, handle mapping and message history.
+  1. Create an encrypted dump that runs on a schedule:
+     ```bash
+     # on the VPS
+     sudo mkdir -p /opt/backups/prosody && sudo chmod 700 /opt/backups/prosody
+     docker compose exec -T prosody tar czf - -C /var/lib/prosody . | gpg --batch --yes --passphrase-file /opt/backups/passphrase -c > /opt/backups/prosody-$(date +%F).tar.gz.gpg
+     ```
+  2. Copy the result off the VPS (`scp`/`rclone` to object storage) — a backup on the same disk is not a backup.
+  3. Restore drill (do this at least once):
+     ```bash
+     gpg --decrypt /opt/backups/prosody-2026-01-01.tar.gz.gpg | tar xz -C /tmp/restore
+     docker compose down
+     docker volume rm prosody-webchat_prosody_data
+     docker volume create prosody-webchat_prosody_data
+     docker run --rm -v prosody-webchat_prosody_data:/data -v /tmp/restore:/restore:ro alpine \
+       sh -c "cp -a /restore/. /data/ && chown -R prosody:prosody /data"
+     docker compose up -d
+     ```
+- [ ] **Dedicated upload origin** — move XEP-0363 file sharing from `https://<SITE_ADDRESS>/file_share/` to its own `https://upload.<domain>/` virtual host, so uploaded files are served from a separate origin (already sandboxed with `Content-Security-Policy: sandbox` and `Content-Disposition: attachment`, so this is defence-in-depth rather than a fix).
+  *Note:* `upload.xmpp.lat` already resolves, but it is currently only an internal `Host:` header — nothing listens on 443 for it. Adding a real vhost means adding it to the Caddyfile and issuing a certificate for it.
+- [ ] **Tighten DMARC** — `_dmarc.xmpp.lat` is `v=DMARC1; p=none;` (monitor only). Move to `p=quarantine` once legitimate mail has been confirmed, then `p=reject`. See `docs/auth-setup.md` §6.
+- [ ] **Converse.js upgrade watch** — currently pinned to `14.0.1` (latest release; `14.0.0-beta.4` is the newest tag but a beta). Bump `CONVERSE_VERSION` **and** `CONVERSE_SHA512` in `scripts/fetch-converse.sh` together — the script verifies the checksum and refuses to install a mismatched tarball.
+  ```bash
+  # look up the new dist.integrity from the npm registry, then update both values
+  npm view converse.js@<new-version> dist.integrity
+  ./scripts/fetch-converse.sh
+  ```
+- [ ] **Voice/video calls** — deploy `coturn` (STUN/TURN) on the host and enable `mod_turn_external` (already present in the Prosody 13 image; verified). Requires a `coturn` service, UDP `3478`/`5349` open in `ufw`, and `turn_external` / `turn_external_secret` in `prosody.cfg.lua.template`. Native clients (Conversations, Dino) support Jingle; the browser client does not.
+- [ ] **Per-device XMPP tokens (Option B)** — replace the single shared app-password with short-lived session tokens for Converse.js plus per-device revocable app-passwords for native apps, so rotating one browser does not disconnect mobile devices. Requires `mod_auth_http_async` or `mod_auth_oauthbearer` (both need additional community modules, not bundled in the image) and a change to `mod_internal_provision.lua`.
+- [ ] **OMEMO end-to-end encryption** — bundle and integrity-verify a pinned `libsignal-protocol` build for browser-side OMEMO inside Converse.js. Native apps already ship OMEMO built in.
+
+## Open items requiring manual console access
+
+These need a human in a browser and cannot be automated from the VPS.
+
+- [ ] **Firebase → Authentication → Settings → Authorized domains** — confirm `xmpp.lat` and `www.xmpp.lat` are present. Current value: `["localhost","xmpp-lat.firebaseapp.com","xmpp-lat.web.app","xmpp.lat","www.xmpp.lat"]`. *Already done — verify only.*
+- [ ] **Firebase → Authentication → Sign-in method → Google** — confirm the provider is enabled and a support email is selected. The Google OAuth 2.0 client in Google Cloud Console must include the callback `https://xmpp-lat.firebaseapp.com/__/auth/handler`. *The Google sign-in flow is untested against a real Google account.*
+- [ ] **Resend dashboard** — confirm `xmpp.lat` shows as **Verified** and that the **send-only** key is scoped to `xmpp.lat` only. The full-access ("onboarding") key used during setup should be **revoked**. Sending was verified working from `no-reply@xmpp.lat`; sending from any other domain returns `403`.
+- [ ] **Cloudflare Turnstile** — confirm the widget's hostname covers `xmpp.lat` and `www.xmpp.lat`. Turnstile is currently **enabled** in production (`turnstileEnabled: true`), so a misconfigured widget will block all verification and reset emails.
+- [ ] **Namecheap → Advanced DNS** — the records in `docs/auth-setup.md` §6 are live and verified. Optionally add `CAA` to restrict certificate issuance to the intended CAs.
+- [ ] **First real signup** — the end-to-end flow was verified with a synthetic Firebase user. Do one real signup from a browser to confirm the Turnstile widget renders and the verification email arrives in a real inbox.
