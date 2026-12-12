@@ -43,7 +43,9 @@ Ordered by value per unit of effort.
   - **Still open — end-to-end off-host restore** — the restore drill passed locally, but nothing has been restored from a copy that lives off the VPS.
 - [ ] **Dedicated upload origin** — move XEP-0363 file sharing from `https://<SITE_ADDRESS>/file_share/` to its own `https://upload.<domain>/` virtual host, so uploaded files are served from a separate origin (already sandboxed with `Content-Security-Policy: sandbox` and `Content-Disposition: attachment`, so this is defence-in-depth rather than a fix).
   *Note:* `upload.xmpp.lat` already resolves, but it is currently only an internal `Host:` header — nothing listens on 443 for it. Adding a real vhost means adding it to the Caddyfile and issuing a certificate for it.
-- [ ] **Tighten DMARC** — `_dmarc.xmpp.lat` is `v=DMARC1; p=none;` (monitor only). Move to `p=quarantine` once legitimate mail has been confirmed, then `p=reject`. See `docs/auth-setup.md` §6.
+- [x] **DMARC reporting enabled** — `_dmarc.xmpp.lat` (and `_dmarc.send.xmpp.lat`) now publish `p=none` with `rua=`/`ruf=` pointing at `dmarc@dmarc.report`, so aggregate and forensic reports are collected. Previously there was no reporting at all, which is why the policy could not safely be raised.
+  - **Next: stage 2.** After ~2 weeks of reports showing every legitimate source passing DMARC, raise **both** records to `p=quarantine`, then `p=reject` a few weeks later. Exact values are in `docs/auth-setup.md` §6.
+  - **Do not** point `rua=` at an `@xmpp.lat` address: every address at that domain currently bounces (`450 4.1.1 unverified address: Mailbox might be disabled`), so reports would be silently discarded.
 - [ ] **Converse.js upgrade watch** — currently pinned to `14.0.1` (latest release; `14.0.0-beta.4` is the newest tag but a beta). Bump `CONVERSE_VERSION` **and** `CONVERSE_SHA512` in `scripts/fetch-converse.sh` together — the script verifies the checksum and refuses to install a mismatched tarball.
   ```bash
   # look up the new dist.integrity from the npm registry, then update both values

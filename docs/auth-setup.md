@@ -72,7 +72,7 @@ It is served only on Prosody's private internal port `5280` (`xmpp_net`), and `s
 1. In [Resend](https://resend.com/), add and verify the domain (or subdomain like `mail.chat.example.com`) you will send from:
    - **SPF** `TXT` record provided by Resend
    - **DKIM** `TXT` / `CNAME` records provided by Resend
-   - **DMARC** `TXT` record at `_dmarc.<your-domain>`, starting with e.g. `v=DMARC1; p=quarantine; adkim=r; aspf=r;`
+   - **DMARC** `TXT` record at `_dmarc.<your-domain>`. Start monitor-only — `v=DMARC1; p=none; rua=mailto:...` — and tighten only after reports confirm legitimate mail passes. See the DNS section below.
 2. Create a **Sending access** (send-only) API key restricted to that verified domain and set `RESEND_API_KEY` and `RESEND_FROM` in `.env`.
 
 ## 4. Cloudflare Turnstile (recommended before going public)
@@ -206,7 +206,8 @@ The table below is the **live configuration of `xmpp.lat`**, verified with `dig`
 | `_xmpp-client._tcp.xmpp.lat` | SRV | `0 0 5222 xmpp.lat.` | Recommended | Native XMPP clients (Conversations, Monal, Dino, Gajim). |
 | `xmpp.lat` | TXT (SPF) | `v=spf1 include:spf.privateemail.com ~all` | **Yes** | Authorizes the mail provider. |
 | `resend._domainkey.xmpp.lat` | TXT | *(Resend-provided DKIM key)* | **Yes** | Signs outgoing mail. |
-| `_dmarc.xmpp.lat` | TXT | `v=DMARC1; p=none;` | Recommended | Currently **monitor-only** — see the note below. |
+| `_dmarc.xmpp.lat` | TXT | `v=DMARC1; p=none; rua=mailto:dmarc@dmarc.report; ruf=mailto:dmarc@dmarc.report; fo=1; pct=100` | Recommended | Monitor-only policy **with reporting enabled** — see the note below. |
+| `_dmarc.send.xmpp.lat` | TXT | same value as `_dmarc` | Optional | Explicit record for Resend's return-path subdomain. Not strictly required — `send.xmpp.lat` shares the `xmpp.lat` organizational domain, so it already inherits `_dmarc.xmpp.lat`. This just makes the policy explicit and lets you tighten the sending subdomain independently. |
 | `xmpp.lat` | MX | `mx1.privateemail.com` / `mx2.privateemail.com` | Optional | Inbound mail. Not needed for sending. |
 
 #### Records deliberately *not* configured
@@ -219,15 +220,31 @@ The table below is the **live configuration of `xmpp.lat`**, verified with `dig`
 | `_xmpp-server._tcp.upload.xmpp.lat` | Optional; the file-share component is already reachable through Caddy. |
 | `upload.xmpp.lat` (TLS) | `upload.xmpp.lat` is **not** a public HTTPS origin. Uploads are served by Caddy at `https://xmpp.lat/file_share/`; `UPLOAD_DOMAIN` is only the internal `Host:` header Prosody matches. The A record exists so the hostname resolves, but nothing listens on 443 for it. |
 
-#### Tightening DMARC (recommended before public launch)
+#### Tightening DMARC
 
-`_dmarc.xmpp.lat` is currently `p=none`, which only *reports* spoofing and does not block it. Once you have confirmed legitimate mail flows correctly, tighten it:
+`_dmarc.xmpp.lat` is deliberately at `p=none`: it **reports** spoofing but does not block it. This is the correct first stage, and it is not optional — the record previously had no `rua=` at all, so no reports had ever been collected and there was no evidence that any legitimate sender passes DMARC.
+
+**Stage 1 (current):** `p=none` with `rua=`/`ruf=` reporting. Collect reports for ~2 weeks. Check that every legitimate source — Resend for outbound signup mail, and the mail provider for everything else — shows `dmarc=pass`.
+
+**Stage 2:** after the reports are clean, tighten to:
 
 ```text
-v=DMARC1; p=quarantine; adkim=r; aspf=r;
+v=DMARC1; p=quarantine; rua=mailto:dmarc@dmarc.report; ruf=mailto:dmarc@dmarc.report; fo=1; adkim=r; aspf=r;
 ```
 
-Move to `p=reject` only after `quarantine` has run cleanly for a few weeks.
+**Stage 3:** only after `quarantine` has run cleanly for a few weeks:
+
+```text
+v=DMARC1; p=reject; rua=mailto:dmarc@dmarc.report; ruf=mailto:dmarc@dmarc.report; fo=1; adkim=r; aspf=r;
+```
+
+Apply each stage to `_dmarc` and, if you created it, to `_dmarc.send` as well. Because both names share the `xmpp.lat` organizational domain, updating `_dmarc` alone is sufficient; the extra record simply makes the sending subdomain explicit.
+
+> **Reporting address.** `dmarc@dmarc.report` is a free aggregate-report collector, chosen because it needs no mailbox. Do **not** substitute an address at your own domain unless that mailbox actually exists: sending mail to a non-existent address at `xmpp.lat` is rejected by the mail provider with `450 4.1.1 unverified address`, which silently discards every report.
+
+#### Verify the mail path
+
+Resend aligns via DKIM under its own selector (`resend._domainkey`), and its envelope sender is the `send.xmpp.lat` subdomain, which carries its own SPF. The apex SPF record therefore does **not** cover Resend, and adding `include:amazonses.com` to it would be wrong. Confirm alignment by sending to a header-echo service and checking for `dmarc=pass`.
 
 #### Verifying the setup
 
