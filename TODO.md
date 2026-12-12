@@ -45,7 +45,8 @@ Ordered by value per unit of effort.
   *Note:* `upload.xmpp.lat` already resolves, but it is currently only an internal `Host:` header — nothing listens on 443 for it. Adding a real vhost means adding it to the Caddyfile and issuing a certificate for it.
 - [x] **DMARC reporting enabled** — `_dmarc.xmpp.lat` (and `_dmarc.send.xmpp.lat`) now publish `p=none` with `rua=`/`ruf=` pointing at `dmarc@dmarc.report`, so aggregate and forensic reports are collected. Previously there was no reporting at all, which is why the policy could not safely be raised.
   - **Next: stage 2.** After ~2 weeks of reports showing every legitimate source passing DMARC, raise **both** records to `p=quarantine`, then `p=reject` a few weeks later. Exact values are in `docs/auth-setup.md` §6.
-  - **Do not** point `rua=` at an `@xmpp.lat` address: every address at that domain currently bounces (`450 4.1.1 unverified address: Mailbox might be disabled`), so reports would be silently discarded.
+  - Both senders were checked and both already pass DMARC, so `p=quarantine` is safe to apply sooner if wanted: Resend via `resend._domainkey.xmpp.lat` (DKIM), and Private Email webmail via the apex SPF `include:spf.privateemail.com`.
+  - **Do not** point `rua=` at an `@xmpp.lat` address unless that mailbox has actually been created — reports to a non-existent mailbox are discarded silently.
 - [ ] **Converse.js upgrade watch** — currently pinned to `14.0.1` (latest release; `14.0.0-beta.4` is the newest tag but a beta). Bump `CONVERSE_VERSION` **and** `CONVERSE_SHA512` in `scripts/fetch-converse.sh` together — the script verifies the checksum and refuses to install a mismatched tarball.
   ```bash
   # look up the new dist.integrity from the npm registry, then update both values
@@ -55,6 +56,12 @@ Ordered by value per unit of effort.
 - [ ] **Voice/video calls** — deploy `coturn` (STUN/TURN) on the host and enable `mod_turn_external` (already present in the Prosody 13 image; verified). Requires a `coturn` service, UDP `3478`/`5349` open in `ufw`, and `turn_external` / `turn_external_secret` in `prosody.cfg.lua.template`. Native clients (Conversations, Dino) support Jingle; the browser client does not.
 - [ ] **Per-device XMPP tokens (Option B)** — replace the single shared app-password with short-lived session tokens for Converse.js plus per-device revocable app-passwords for native apps, so rotating one browser does not disconnect mobile devices. Requires `mod_auth_http_async` or `mod_auth_oauthbearer` (both need additional community modules, not bundled in the image) and a change to `mod_internal_provision.lua`.
 - [ ] **OMEMO end-to-end encryption** — bundle and integrity-verify a pinned `libsignal-protocol` build for browser-side OMEMO inside Converse.js. Native apps already ship OMEMO built in.
+
+## Deferred to a later session
+
+- [ ] **Voice/video calls (coturn)** — parked until UDP `3478`/`5349` are opened on the VPS. `mod_turn_external` is already present in the Prosody 13 image, so this is: install `coturn`, write `/etc/turnserver.conf` with a shared secret, open the two UDP ports, add `turn_external`/`turn_external_secret` to `server/prosody.cfg.lua.template`, and set `turn_credentials` in the native client. The browser client does not support Jingle, so this only benefits native apps (Conversations, Dino, Gajim).
+- [ ] **DMARC stage 2/3** — see the DMARC entry above.
+- [ ] **Dedicated upload origin follow-up** — the origin is live, but `upload.xmpp.lat` currently advertises its own hostname for downloads while the Caddy vhost is the only thing that resolves it. Consider a dedicated `PUBLIC_BASE_URL` for the file-share component so download URLs are unambiguous to native clients that do not follow redirects.
 
 ## Open items requiring manual console access
 
