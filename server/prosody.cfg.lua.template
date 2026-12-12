@@ -95,6 +95,13 @@ certificates = "/etc/prosody/certs"
 VirtualHost "__XMPP_DOMAIN__"
 __PROVISION_CONFIG__
 
+-- Public base URL for this host's HTTP endpoints. Caddy terminates TLS on 443 and
+-- proxies /xmpp-websocket here, so this is what Prosody must advertise.
+-- Without it, mod_http falls back to its built-in default of https_ports = 5281
+-- and the XEP-0156 /.well-known/host-meta advertises wss://<domain>:5281/xmpp-websocket,
+-- a port that is not published to the internet.
+http_external_url = "__PUBLIC_BASE_URL__/"
+
 Component "__MUC_DOMAIN__" "muc"
     name = "Group chat"
     restrict_room_creation = "local"
