@@ -220,6 +220,11 @@ cmd_restore() {
   require_passphrase
   require_volume "$PROSODY_VOL"
 
+  # Refuse to stop Prosody for an archive that cannot even be read.
+  echo "Verifying $file before touching any data"
+  cmd_verify_quiet "$file" \
+    || err "archive is corrupt, truncated, or the passphrase is wrong: $file"
+
   # Deliberately not `local`: the EXIT trap below runs after this function has
   # returned, and under `set -u` a reference to a vanished local would fail.
   RESTORE_TMPDIR="$(mktemp -d)"
