@@ -41,7 +41,7 @@
 	@well_known path /.well-known/*
 	handle @well_known {
 		reverse_proxy prosody:5280 {
-			header_up Host {$XMPP_DOMAIN:{host}}
+			header_up Host {$XMPP_DOMAIN}
 			header_up X-Forwarded-Proto {scheme}
 		}
 	}
@@ -49,7 +49,7 @@
 	@websocket path /xmpp-websocket
 	handle @websocket {
 		reverse_proxy prosody:5280 {
-			header_up Host {$XMPP_DOMAIN:{host}}
+			header_up Host {$XMPP_DOMAIN}
 			header_up X-Forwarded-Proto {scheme}
 		}
 	}
