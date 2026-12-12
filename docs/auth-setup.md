@@ -240,7 +240,25 @@ v=DMARC1; p=reject; rua=mailto:dmarc@dmarc.report; ruf=mailto:dmarc@dmarc.report
 
 Apply each stage to `_dmarc` and, if you created it, to `_dmarc.send` as well. Because both names share the `xmpp.lat` organizational domain, updating `_dmarc` alone is sufficient; the extra record simply makes the sending subdomain explicit.
 
-> **Reporting address.** `dmarc@dmarc.report` is a free aggregate-report collector, chosen because it needs no mailbox. Do **not** substitute an address at your own domain unless that mailbox actually exists: sending mail to a non-existent address at `xmpp.lat` is rejected by the mail provider with `450 4.1.1 unverified address`, which silently discards every report.
+> **Reporting address.** `dmarc@dmarc.report` is a free aggregate-report collector, chosen because it needs no mailbox of your own. Do not substitute an address at your own domain unless you have actually created that mailbox — if it does not exist, the reports are silently discarded and you get no signal without any error.
+>
+> **Do not infer mailbox existence from an SMTP probe.** Querying `mx1.privateemail.com` with `RCPT TO` for a non-existent address returns `450 4.1.1 unverified address: Mailbox might be disabled` — but it returns the *identical* response for a deliberately bogus address, because that is the provider's generic anti-abuse/greylisting reply to an untrusted sending IP. A `450` therefore proves nothing about whether a mailbox exists. Verify a mailbox by delivering a real message to it and confirming it arrives.
+
+#### Troubleshooting the Namecheap DNS UI
+
+Namecheap's **Advanced DNS** panel does not always list every TXT record plainly. If a record you know is published does not appear in the UI, check it against the authoritative nameservers before concluding it was deleted:
+
+```bash
+# authoritative answer from Namecheap's own nameservers (dns1/dns2.registrar-servers.com)
+dig +short TXT _dmarc.xmpp.lat @dns1.registrar-servers.com
+dig +short TXT _dmarc.send.xmpp.lat @dns1.registrar-servers.com
+
+# and from two public resolvers to rule out caching
+dig +short TXT _dmarc.xmpp.lat @1.1.1.1
+dig +short TXT _dmarc.xmpp.lat @8.8.8.8
+```
+
+If all four return the record, it is published and working — the UI is simply not showing it, and re-adding it will fail with a duplicate-host conflict. Namecheap also renders TXT hosts fully qualified in some views (`_dmarc.send.xmpp.lat` rather than `_dmarc.send`) and groups records by type, so a row may be present but collapsed or filtered out of view.
 
 #### Verify the mail path
 
