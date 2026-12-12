@@ -3,11 +3,15 @@
 !.env.example
 secrets/
 *firebase-adminsdk*.json
+node_modules/
 auth-bridge/node_modules/
 web/vendor/converse/
+logs/
 data/
 certs/
 caddy-data/
 caddy-config/
 .DS_Store
 *.log
+*.swp
+server.scp

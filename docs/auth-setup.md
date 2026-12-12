@@ -71,6 +71,23 @@ When `TURNSTILE_SECRET_KEY` is set, `auth-bridge` requires a valid Turnstile tok
    openssl rand -base64 36 | tr '+/' '-_' | tr -d '='
    ```
 2. Copy `.env.example` to `.env` and fill in `SITE_ADDRESS`, `APP_BASE_URL`, `XMPP_DOMAIN`, `MUC_DOMAIN`, `UPLOAD_DOMAIN`, `PUBLIC_BASE_URL`, `ADMIN_JID`, `WEB_ORIGIN`, `PROSODY_ADMIN_TOKEN`, `FIREBASE_SA_JSON`, `RESEND_API_KEY`, `RESEND_FROM`, and optionally `TURNSTILE_SECRET_KEY`.
+
+   > **Use the same domain everywhere.** `SITE_ADDRESS`, `APP_BASE_URL`, `XMPP_DOMAIN` and `PUBLIC_BASE_URL` must all point at the apex domain that you actually verified with your mail provider, and `RESEND_FROM` must be an address on that exact domain. A `www.` subdomain is a *different* domain to most mail providers: a send-only Resend key that accepts `no-reply@example.com` will reject `no-reply@www.example.com` with `403 This API key is not authorized to send emails from ...`. Verify before deploying:
+   > ```bash
+   > curl -sS -X POST https://api.resend.com/emails \
+   >   -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" \
+   >   -d '{"from":"Chat Accounts <no-reply@example.com>","to":["delivered@resend.dev"],"subject":"t","html":"<p>t</p>"}'
+   > ```
+   > A `200` means the sender domain is verified; `403` means it is not.
+
+   > **`FIREBASE_SA_JSON` is the *host* path; the container path is fixed.** The Compose file mounts it read-only at `/run/secrets/firebase-sa.json` inside `auth-bridge`, so the host filename can be anything — only the `.env` value must match the file that actually exists. The `auth-bridge` container runs as uid `1000` (`node`) while the host file is usually owned by the deploying user, so the secret must be readable by uid `1000`:
+   > ```bash
+   > chmod 700 secrets && chmod 640 secrets/firebase-sa.json
+   > sudo chown 1000:1000 secrets/firebase-sa.json
+   > docker compose up -d --force-recreate auth-bridge   # recreate to pick up new ownership
+   > ```
+   > Without this the container crash-loops with `EACCES: permission denied, open '/run/secrets/firebase-sa.json'`.
+
 3. Choose **MAM message archive retention** via `MAM_RETENTION`:
    - Short retention (default): `MAM_RETENTION=1w` (supports `1d`, `3d`, `1w`, `30d`, `6m`, `1y`, or `never`)
    - Disable server-side chat history completely (both 1:1 and MUC): `MAM_RETENTION=off`
@@ -79,7 +96,26 @@ When `TURNSTILE_SECRET_KEY` is set, `auth-bridge` requires a valid Turnstile tok
    ./scripts/fetch-converse.sh
    docker compose up -d --build
    ```
-5. Visit `https://<your-domain>/account/` to verify signup → email confirmation → handle claim → one-time app-password → **"Open chat in this browser"**.
+5. Create the administrator account and grant it the admin role:
+   ```bash
+   ./scripts/xmpp-ctl.sh adduser admin@xmpp.lat
+   docker compose exec -T prosody prosodyctl shell <<< 'user:set_role("admin@xmpp.lat", "xmpp.lat", "prosody:admin")'
+   ```
+6. Visit `https://<your-domain>/account/` to verify signup → email confirmation → handle claim → one-time app-password → **"Open chat in this browser"**.
+
+### DNS records
+
+Only the apex and `www` A records are strictly required; everything else is optional but recommended.
+
+| Record | Type | Value | Required? |
+|---|---|---|---|
+| `<domain>` | A | VPS IP | **Yes** — must be the same domain as `RESEND_FROM` |
+| `www.<domain>` | A | VPS IP | Recommended — a second authorized Firebase domain |
+| `upload.<domain>` | A | VPS IP | Recommended — XEP-0363 file share discovery |
+| `_xmpp-client._tcp.<domain>` | SRV | `0 0 5222 <domain>` | Recommended — native XMPP clients |
+| `_xmpp-server._tcp.<domain>` | SRV | `0 0 5269 <domain>` | Only if `ALLOW_S2S=true` |
+
+> **The MUC domain needs no DNS record.** `MUC_DOMAIN` (e.g. `conference.example.com`) is only a Prosody-internal component name — it is *not* a Firebase authorized domain, not a Cloudflare record, and does not need to resolve publicly. Clients reach rooms through the main domain. Likewise `conference.` does **not** belong in Firebase's *Authorized domains* list.
 
 ## 6. Schedule suspension / deletion sync
 
@@ -92,9 +128,12 @@ Test with dry-run first:
 ```
 
 Run it every 10 minutes via `crontab -e` on the VPS (adjust `/opt/prosody-webchat` to your clone path):
+
 ```cron
-*/10 * * * * cd /opt/prosody-webchat && ./scripts/xmpp-ctl.sh sync-revocations >> /var/log/prosody-sync-revocations.log 2>&1
+*/10 * * * * cd /opt/prosody-webchat && ./scripts/xmpp-ctl.sh sync-revocations >> /opt/prosody-webchat/logs/sync-revocations.log 2>&1
 ```
+
+> The log directory must be writable by the deploying user (the `deploy` user cannot write to `/var/log`), so use a path inside the clone and `mkdir -p logs` beforehand.
 
 ## 7. Password model note for community members
 

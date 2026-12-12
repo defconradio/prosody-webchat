@@ -41,7 +41,8 @@ case "$CMD" in
     echo "Certificates synced for ${DOMAIN}."
     ;;
   sync-revocations)
-    shift
+    # Note: the top-level `shift` already consumed "sync-revocations", so the
+    # remaining arguments (e.g. --dry-run) are passed straight through.
     docker compose exec -T auth-bridge node src/sync-revocations.mjs "$@"
     ;;
   status)

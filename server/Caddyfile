@@ -65,3 +65,10 @@
 		file_server
 	}
 }
+
+# Redirect the "www." variant to the canonical apex domain so it gets its own
+# certificate and cannot drift out of sync with SITE_ADDRESS.
+# Only emitted when SITE_ADDRESS is an apex domain (i.e. it has no "www." prefix).
+www.{$SITE_ADDRESS} {
+	redir https://{$SITE_ADDRESS}{uri} 308
+}

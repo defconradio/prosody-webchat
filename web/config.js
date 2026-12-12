@@ -26,7 +26,12 @@ window.XMPP_CONFIG = {
   mucDomain: '',
   defaultRoom: '',
   lockDomain: false,
-  theme: 'classic',
-  turnstileSiteKey: '',
-  firebase: null,
+  theme: 'dracula',
+  turnstileSiteKey: '0x4AAAAAAGseF2ba392NCYQK',
+  firebase: {
+    apiKey: 'AIzaSyCGTU4BrKE9zTRBy3sAON3GDRL6gYGcPh8',
+    authDomain: 'xmpp-lat.firebaseapp.com',
+    projectId: 'xmpp-lat',
+    appId: '1:195087727816:web:c8f572d7e0d985018cf9fd',
+  },
 };
