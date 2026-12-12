@@ -29,25 +29,18 @@ Kept here so they are not reintroduced.
 
 Ordered by value per unit of effort.
 
-- [ ] **Automated encrypted backups** — *highest value, no code needed.*
-  `prosody_data` holds salted XMPP password hashes plus chat data and MAM archives, and it is the only place on the VPS where any user data lives. There is currently **no backup at all**; losing the volume means losing every account, handle mapping and message history.
-  1. Create an encrypted dump that runs on a schedule:
-     ```bash
-     # on the VPS
-     sudo mkdir -p /opt/backups/prosody && sudo chmod 700 /opt/backups/prosody
-     docker compose exec -T prosody tar czf - -C /var/lib/prosody . | gpg --batch --yes --passphrase-file /opt/backups/passphrase -c > /opt/backups/prosody-$(date +%F).tar.gz.gpg
-     ```
-  2. Copy the result off the VPS (`scp`/`rclone` to object storage) — a backup on the same disk is not a backup.
-  3. Restore drill (do this at least once):
-     ```bash
-     gpg --decrypt /opt/backups/prosody-2026-01-01.tar.gz.gpg | tar xz -C /tmp/restore
-     docker compose down
-     docker volume rm prosody-webchat_prosody_data
-     docker volume create prosody-webchat_prosody_data
-     docker run --rm -v prosody-webchat_prosody_data:/data -v /tmp/restore:/restore:ro alpine \
-       sh -c "cp -a /restore/. /data/ && chown -R prosody:prosody /data"
-     docker compose up -d
-     ```
+- [x] **Automated encrypted backups** — implemented in `scripts/backup.sh` and validated with a destructive restore drill (volume wiped to zero files, restored, md5sums matched exactly).
+  - Daily cron installed: `17 3 * * * ... ./scripts/backup.sh backup >> logs/backup.log 2>&1`
+  - Archives `prosody_data`, `caddy_data` and host `.env`/`secrets/`, encrypted with gpg AES256 from `~/.config/prosody-webchat/backup.passphrase`, verified after writing, pruned to the newest 14.
+  - **Still open — the off-host copy.** A backup on the same disk does not survive disk failure. Nothing currently copies archives off the VPS. Pick one:
+    ```bash
+    # pull to a local machine (run from there)
+    rsync -av bashrack:~/prosody-webchat/backups/ ~/prosody-backups/
+    # or push from the VPS to object storage
+    rclone copy ~/prosody-webchat/backups/ remote:prosody-backups/
+    ```
+  - **Still open — store the passphrase off-host.** `~/.config/prosody-webchat/backup.passphrase` exists only on the VPS. Without it every archive is permanently unreadable. Put a copy in a password manager.
+  - **Still open — end-to-end off-host restore** — the restore drill passed locally, but nothing has been restored from a copy that lives off the VPS.
 - [ ] **Dedicated upload origin** — move XEP-0363 file sharing from `https://<SITE_ADDRESS>/file_share/` to its own `https://upload.<domain>/` virtual host, so uploaded files are served from a separate origin (already sandboxed with `Content-Security-Policy: sandbox` and `Content-Disposition: attachment`, so this is defence-in-depth rather than a fix).
   *Note:* `upload.xmpp.lat` already resolves, but it is currently only an internal `Host:` header — nothing listens on 443 for it. Adding a real vhost means adding it to the Caddyfile and issuing a certificate for it.
 - [ ] **Tighten DMARC** — `_dmarc.xmpp.lat` is `v=DMARC1; p=none;` (monitor only). Move to `p=quarantine` once legitimate mail has been confirmed, then `p=reject`. See `docs/auth-setup.md` §6.
