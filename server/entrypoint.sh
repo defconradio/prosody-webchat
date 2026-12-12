@@ -15,6 +15,10 @@ XMPP_DOMAIN="${XMPP_DOMAIN:-}"
 MUC_DOMAIN="${MUC_DOMAIN:-}"
 UPLOAD_DOMAIN="${UPLOAD_DOMAIN:-upload.${XMPP_DOMAIN}}"
 PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${XMPP_DOMAIN}}"
+# Base URL Prosody advertises for XEP-0363 upload slots. Defaults to the dedicated
+# upload origin. Note the `:-`: Compose always exports this variable, passing an
+# empty string when it is unset in .env, and `${VAR-}` would not catch that.
+UPLOAD_BASE_URL="${UPLOAD_BASE_URL:-https://${UPLOAD_DOMAIN}}"
 ADMIN_JID="${ADMIN_JID:-}"
 WEB_ORIGIN="${WEB_ORIGIN:-}"
 ALLOW_S2S="${ALLOW_S2S:-false}"
@@ -23,6 +27,7 @@ PROSODY_ADMIN_TOKEN="${PROSODY_ADMIN_TOKEN:-}"
 
 # Strip a single trailing slash if provided.
 PUBLIC_BASE_URL="${PUBLIC_BASE_URL%/}"
+UPLOAD_BASE_URL="${UPLOAD_BASE_URL%/}"
 
 HOST_RE='^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'
 JID_RE='^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'
@@ -34,6 +39,13 @@ require_match "XMPP_DOMAIN" "$XMPP_DOMAIN" "$HOST_RE"
 require_match "MUC_DOMAIN" "$MUC_DOMAIN" "$HOST_RE"
 require_match "UPLOAD_DOMAIN" "$UPLOAD_DOMAIN" "$HOST_RE"
 require_match "PUBLIC_BASE_URL" "$PUBLIC_BASE_URL" "$ORIGIN_RE"
+if [ -n "$UPLOAD_BASE_URL" ]; then
+  require_match "UPLOAD_BASE_URL" "$UPLOAD_BASE_URL" "$ORIGIN_RE"
+fi
+if [ "$UPLOAD_BASE_URL" = "https://${XMPP_DOMAIN}" ] && [ "$UPLOAD_DOMAIN" != "$XMPP_DOMAIN" ]; then
+  echo "Warning: UPLOAD_BASE_URL is the chat apex, so the dedicated upload origin" >&2
+  echo "         (${UPLOAD_DOMAIN}) will still be built and certified but never advertised." >&2
+fi
 require_match "ADMIN_JID" "$ADMIN_JID" "$JID_RE"
 require_match "MAM_RETENTION" "$MAM_RETENTION" "$MAM_RE"
 
@@ -100,6 +112,7 @@ awk \
   -v muc_domain="$MUC_DOMAIN" \
   -v upload_domain="$UPLOAD_DOMAIN" \
   -v public_base_url="$PUBLIC_BASE_URL" \
+  -v upload_base_url="$UPLOAD_BASE_URL" \
   -v admin_jid="$ADMIN_JID" \
   -v web_origins_lua="$WEB_ORIGINS_LUA" \
   -v s2s_module="$S2S_MODULE" \
@@ -113,6 +126,7 @@ awk \
     gsub(/__MUC_DOMAIN__/, muc_domain)
     gsub(/__UPLOAD_DOMAIN__/, upload_domain)
     gsub(/__PUBLIC_BASE_URL__/, public_base_url)
+    gsub(/__UPLOAD_BASE_URL__/, upload_base_url)
     gsub(/__ADMIN_JID__/, admin_jid)
     gsub(/__WEB_ORIGINS_LUA__/, web_origins_lua)
     gsub(/__S2S_MODULE__/, s2s_module)

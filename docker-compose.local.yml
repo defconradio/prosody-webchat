@@ -24,6 +24,8 @@ services:
       MUC_DOMAIN: conference.localhost
       UPLOAD_DOMAIN: upload.localhost
       PUBLIC_BASE_URL: http://127.0.0.1:8080
+      # Local dev keeps slots on the same origin; upload.localhost has no cert locally.
+      UPLOAD_BASE_URL: http://127.0.0.1:8080
       ADMIN_JID: admin@localhost
       WEB_ORIGIN: http://127.0.0.1:8080,http://localhost:8080
       ALLOW_S2S: "false"

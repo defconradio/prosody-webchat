@@ -65,6 +65,20 @@ http_cors_override = {
         origins = { __WEB_ORIGINS_LUA__ };
         enabled = true;
     };
+    -- XEP-0363 uploads are served from UPLOAD_DOMAIN while the chat client runs on
+    -- SITE_ADDRESS, so a browser PUT to the upload origin is cross-origin. Uploads
+    -- authenticate with an Authorization request header, which is not in mod_http's
+    -- default allowed set, so it must be added here or the browser preflight fails.
+    -- Allowed methods are derived from the app's own route table (GET/PUT), so
+    -- http_cors_override accepts only origins/enabled/headers/credentials.
+    file_share = {
+        origins = { __WEB_ORIGINS_LUA__ };
+        enabled = true;
+        headers = {
+            Authorization = true;
+            "Content-Type" = true;
+        };
+    };
 }
 
 -- Message Archive Management retention (XEP-0313). Controlled via MAM_RETENTION env var.
@@ -87,7 +101,10 @@ __MUC_MAM_CONFIG__
 Component "__UPLOAD_DOMAIN__" "http_file_share"
     name = "File uploads"
     http_host = "__UPLOAD_DOMAIN__"
-    http_external_url = "__PUBLIC_BASE_URL__/"
+    -- Advertised to clients in XEP-0363 slots. Points at the dedicated upload
+    -- origin (see server/Caddyfile) so downloads are cross-origin from the
+    -- chat client and uploaded content can never run script on the chat origin.
+    http_external_url = "__UPLOAD_BASE_URL__/"
     http_file_share_size_limit = 10 * 1024 * 1024      -- 10 MiB per file
     http_file_share_daily_quota = 100 * 1024 * 1024    -- 100 MiB per user/day
     http_file_share_expires_after = 7 * 24 * 60 * 60   -- 7 days

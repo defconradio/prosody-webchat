@@ -34,6 +34,7 @@ services:
       XMPP_DOMAIN: ${XMPP_DOMAIN:?Set XMPP_DOMAIN in .env}
       MUC_DOMAIN: ${MUC_DOMAIN:?Set MUC_DOMAIN in .env}
       UPLOAD_DOMAIN: ${UPLOAD_DOMAIN:-upload.chat.example.com}
+      UPLOAD_BASE_URL: ${UPLOAD_BASE_URL:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       ADMIN_JID: ${ADMIN_JID:?Set ADMIN_JID in .env}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Encrypted backup and restore for the persistent Prosody/Caddy volumes.
-#
+# 
 # `prosody_data` is the only place on the host that holds user data: salted
 # XMPP password hashes (accounts/), handle roles (account_roles/), MAM
 # archives, XEP-0363 uploaded files and upload quota counters. Caddy's
