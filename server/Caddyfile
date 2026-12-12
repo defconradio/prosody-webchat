@@ -7,9 +7,13 @@
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		# Converse.js/Lit requires 'unsafe-inline' for component stylesheets; scripts remain strictly self-hosted.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
+	}
+
+	# Defense-in-depth: never expose Prosody's internal provisioning module or unused BOSH endpoint.
+	@blocked path /internal_provision /internal_provision/* /http-bind /http-bind/*
+	handle @blocked {
+		respond 404
 	}
 
 	@websocket path /xmpp-websocket
@@ -32,7 +36,31 @@
 		}
 	}
 
+	# Stateless Firebase Auth + Resend signup bridge (no response caching for one-time credentials).
+	handle_path /auth/* {
+		header Cache-Control "no-store"
+		reverse_proxy auth-bridge:3001 {
+			header_up Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	redir /account /account/ 308
+
+	# Scoped CSP for the Firebase Auth / Google Sign-In / Turnstile account portal only,
+	# keeping Converse.js on / locked to strictly self-hosted scripts.
+	@account path /account/*
+	handle @account {
+		header Cross-Origin-Opener-Policy "same-origin-allow-popups"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://*.firebaseapp.com https://challenges.cloudflare.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		root * /srv/web
+		file_server
+	}
+
 	handle {
+		# Converse.js/Lit requires 'unsafe-inline' for component stylesheets; scripts remain strictly self-hosted.
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		root * /srv/web
 		file_server
 	}

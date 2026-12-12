@@ -1,12 +1,15 @@
-# Local loopback-only override for testing without a domain or TLS certificate:
+# Local loopback-only override for testing Prosody + Converse.js without a domain or Firebase credentials:
 #   ./scripts/fetch-converse.sh
 #   cp .env.example .env
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 #   open http://127.0.0.1:8080
+# To also start auth-bridge locally with a test Firebase service account, add: --profile auth
 services:
   caddy:
     ports: !override
       - "127.0.0.1:8080:8080"
+    depends_on: !override
+      - prosody
     environment:
       UPLOAD_DOMAIN: upload.localhost
     volumes:
@@ -24,3 +27,9 @@ services:
       ADMIN_JID: admin@localhost
       WEB_ORIGIN: http://127.0.0.1:8080,http://localhost:8080
       ALLOW_S2S: "false"
+      MAM_RETENTION: "1w"
+      PROSODY_ADMIN_TOKEN: ${PROSODY_ADMIN_TOKEN:-}
+
+  auth-bridge:
+    profiles:
+      - auth

@@ -1,0 +1,18 @@
+{
+  "name": "prosody-auth-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stateless Firebase Auth + Firestore + Resend provisioning bridge for Prosody XMPP.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "sync-revocations": "node src/sync-revocations.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0"
+  }
+}

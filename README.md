@@ -1,51 +1,46 @@
 # prosody-webchat
 
-Self-hosted [Prosody](https://prosody.im/) XMPP server behind Caddy (automatic HTTPS) paired with a pinned, self-hosted [Converse.js](https://conversejs.org/) static web client (`web/`) using XMPP over WebSocket (RFC 7395).
+Self-hosted [Prosody](https://prosody.im/) XMPP server behind Caddy (automatic HTTPS), paired with:
+- A pinned, self-hosted **[Converse.js](https://conversejs.org/) `14.0.1`** web client on `/`
+- A stateless **`auth-bridge`** service (`/auth/*`) and isolated **Account Portal** (`/account/`) for community self-signup using **Firebase Auth** (Email/Password + Google Sign-In), **Firestore** (`uid ↔ handle` uniqueness + revocation tombstones), and **Resend** (verification & password reset emails)
 
-*(If you want the tiny zero-dependency custom starter client instead, it remains preserved in Git history at commit `4da8b03`.)*
+*(Earlier minimal snapshots stay in Git history: zero-dependency custom starter client at `4da8b03`, and manual-CLI-only Converse.js at `22ca442`.)*
 
 ## Single VPS vs. GitHub Pages split
 
-- **Single VPS (recommended & default):** One `docker compose up -d` serves Converse.js from `web/` over HTTPS on `/` and proxies `/xmpp-websocket` and `/file_share/*` to Prosody on an internal Docker network. Same-origin, no CORS drift, automatic Let's Encrypt certificates.
-- **GitHub Pages + VPS (supported):** Completely valid over `wss://` because Prosody enforces `cross_domain_websocket`. Note that browsers block plain `ws://` from HTTPS pages (and unencrypted logins over port 80 are unsafe), so your VPS still needs a domain and TLS on ports `80` + `443`. See [`docs/github-pages-deploy.md`](docs/github-pages-deploy.md).
+- **Single VPS (recommended & default):** `docker compose up -d --build` serves Converse.js on `/`, the Account Portal on `/account/`, and proxies `/xmpp-websocket`, `/file_share/*`, and `/auth/*` over HTTPS with automatic Let's Encrypt certs.
+- **GitHub Pages + VPS (supported):** Valid over `wss://` and `https://` using explicit origin allowlists (`WEB_ORIGIN`). Your VPS still needs a domain and ports `80` + `443` for TLS. See [`docs/github-pages-deploy.md`](docs/github-pages-deploy.md).
 
-## What's enabled
+## Key capabilities
 
-- **Web client:** Fullscreen **Converse.js `14.0.1`**, fetched and SHA-512 verified via `./scripts/fetch-converse.sh` into `web/vendor/converse/` (gitignored so the repo stays lightweight and free of rolling third-party CDN tags).
-- **Prosody modules:** Message Archive Management (`mam` + `muc_mam`), multi-device Message Carbons (`carbons`), Stream Management (`smacks`), bookmarks, blocklist, PEP/avatars, vCard, WebSocket (`websocket`), MUC group chat (`muc`), and sandboxed HTTP File Share (`http_file_share`, capped at 10 MiB/file, 100 MiB/day, 7-day expiry).
-- **Native clients:** Standard XMPP port `5222` (STARTTLS required) works simultaneously with **Conversations** (Android), **Monal** (iOS/macOS), **Dino**, and **Gajim** (desktop).
+- **Self-service signup without open XMPP registration:** Prosody keeps `allow_registration = false` and `"register"` disabled. Verified users claim one permanent handle (`3–32` chars, reserved names blocked) via a Firestore transaction and receive a one-time 24-byte random XMPP app-password (works in Converse.js and native apps like **Conversations**, **Monal**, **Dino**, and **Gajim**).
+- **Scoped security headers:** Converse.js on `/` runs with strictly self-hosted scripts (`script-src 'self'`). Firebase Auth, Google Sign-In, and optional Cloudflare Turnstile SDK scripts are isolated to `/account/`. Unused `/http-bind` (BOSH) and internal `/internal_provision/*` return `404` at Caddy.
+- **Bot & abuse controls:** Persistent Firestore cooldowns for verification and reset emails (survive restarts), generic `200` on password reset to avoid email enumeration, per-IP sliding-window limits, `verifyIdToken(idToken, true)` revocation checking, and built-in Cloudflare Turnstile support.
+- **Revocation sync:** `./scripts/xmpp-ctl.sh sync-revocations` removes disabled/deleted Firebase users from Prosody, disconnects active sessions, and tombstones their handle as `status: "revoked"` permanently.
+- **Configurable chat retention:** Set `MAM_RETENTION` in `.env` (default `1w`, or `off` to disable server-side archiving).
 
 ## Quick start (VPS)
 
-Prerequisites: Docker with Compose plugin, `curl`, `tar`, `openssl` (or `python3`/`node` for SHA-512 check), a domain pointing (`A` / `AAAA`) to your VPS, and TCP ports `80` and `443` open (plus `5222` if native XMPP clients will connect).
+See [`docs/auth-setup.md`](docs/auth-setup.md) for the exact Firebase, Google OAuth callback URI, Firestore rules, Resend SPF/DKIM/DMARC, and Turnstile steps.
 
 ```bash
 git clone https://github.com/defconradio/prosody-webchat.git
 cd prosody-webchat
 ./scripts/fetch-converse.sh
 cp .env.example .env
-# Edit .env with your domain, UPLOAD_DOMAIN, PUBLIC_BASE_URL, and admin JID
-docker compose up -d
+# Place Firebase service account key at ./secrets/firebase-sa.json (chmod 600)
+# Edit .env and add your public Firebase web snippet in web/config.js
+docker compose up -d --build
 ./scripts/xmpp-ctl.sh adduser admin@chat.example.com
 ```
 
-Open `https://chat.example.com` and sign in.
-
-If native mobile/desktop clients will connect over port `5222`, copy Caddy's certificate into Prosody:
+If native clients connect over port `5222`, copy Caddy's certificate into Prosody:
 
 ```bash
 ./scripts/xmpp-ctl.sh sync-certs chat.example.com
 ```
 
-## Optional: build Prosody from official source
-
-Prosody keeps its core source code in Mercurial at [`https://hg.prosody.im/`](https://hg.prosody.im/) rather than a primary GitHub repository (the official Docker build scripts live at [`prosody/prosody-docker`](https://github.com/prosody/prosody-docker)). To compile Prosody from Mercurial source instead of pulling `prosodyim/prosody:latest`:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.source.yml up -d --build
-```
-
-## Local testing (loopback only, no domain needed)
+## Local testing (loopback only, no Firebase needed)
 
 ```bash
 ./scripts/fetch-converse.sh
@@ -54,27 +49,34 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 docker compose exec prosody prosodyctl adduser alice@localhost
 ```
 
-Open `http://127.0.0.1:8080` and sign in as `alice@localhost`.
+Open `http://127.0.0.1:8080` and sign in as `alice@localhost`. Add `--profile auth` if you also want to start `auth-bridge` locally.
 
-## Managing users & logs
+## Optional: build Prosody from official source
+
+Prosody hosts its core source in Mercurial at [`https://hg.prosody.im/`](https://hg.prosody.im/). To build from source instead of `prosodyim/prosody:latest`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.source.yml up -d --build
+```
+
+## Operations commands
 
 ```bash
 ./scripts/xmpp-ctl.sh adduser bob@chat.example.com
 ./scripts/xmpp-ctl.sh passwd bob@chat.example.com
 ./scripts/xmpp-ctl.sh deluser bob@chat.example.com
+./scripts/xmpp-ctl.sh sync-revocations --dry-run
+./scripts/xmpp-ctl.sh sync-revocations
 ./scripts/xmpp-ctl.sh status
-./scripts/xmpp-ctl.sh logs prosody
+./scripts/xmpp-ctl.sh logs auth-bridge
 ```
 
-## Planned: self-service registration (Firebase / Supabase + Google OAuth + Resend)
-
-Self-registration is intentionally disabled until backed by verified signup. See [`TODO.md`](TODO.md) for the full auth-bridge architecture covering Firebase Auth vs. Supabase Auth, Google OAuth, and Resend email verification.
-
-## Checks & tests
+## Tests
 
 ```bash
-node --check web/config.js web/bootstrap.js web/main.js
+node --check web/config.js web/bootstrap.js web/main.js web/account/account.js
 node --test scripts/converse-config.test.mjs
+npm --prefix auth-bridge test
 ```
 
-See [`docs/architecture.md`](docs/architecture.md) for diagrams, ports, and security defaults.
+See [`docs/architecture.md`](docs/architecture.md), [`docs/auth-setup.md`](docs/auth-setup.md), and [`TODO.md`](TODO.md) for more details.

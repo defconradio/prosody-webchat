@@ -1,9 +1,10 @@
-import { buildConverseOptions } from './bootstrap.js';
+import { buildConverseOptions, consumeOneTimeHandoff } from './bootstrap.js';
 
 const noticeEl = document.getElementById('setupNotice');
 const titleEl = document.getElementById('noticeTitle');
 const messageEl = document.getElementById('noticeMessage');
 const commandEl = document.getElementById('noticeCommand');
+const accountLinkEl = document.getElementById('accountLink');
 
 function showNotice(title, message, commandText = '') {
   if (!noticeEl) return;
@@ -28,15 +29,25 @@ async function start() {
     return;
   }
 
+  const handoff = consumeOneTimeHandoff(window.sessionStorage);
   let options;
   try {
-    options = buildConverseOptions(window.XMPP_CONFIG, window.location);
+    options = buildConverseOptions(window.XMPP_CONFIG, window.location, handoff);
   } catch (err) {
     showNotice(
       'Invalid client configuration',
       err instanceof Error ? err.message : 'Check web/config.js and reload.'
     );
     return;
+  }
+
+  if (accountLinkEl && typeof window.converse.listen?.on === 'function') {
+    window.converse.listen.on('connected', () => {
+      accountLinkEl.hidden = true;
+    });
+    window.converse.listen.on('logout', () => {
+      accountLinkEl.hidden = false;
+    });
   }
 
   try {

@@ -16,14 +16,14 @@ services:
       - caddy_config:/config
     depends_on:
       - prosody
+      - auth-bridge
     networks:
       - xmpp_net
 
   prosody:
     image: prosodyim/prosody:latest
     restart: unless-stopped
-    # Port 5280 (internal HTTP/WebSocket/File Share) is intentionally NOT published.
-    # Browser traffic enters exclusively through Caddy over TLS.
+    # Port 5280 (internal HTTP/WebSocket/File Share/internal_provision) is intentionally NOT published.
     # Keep 5222 exposed only if native desktop/mobile XMPP clients (Conversations, Monal, Dino, Gajim) connect directly.
     ports:
       - "5222:5222"
@@ -35,12 +35,50 @@ services:
       ADMIN_JID: ${ADMIN_JID:?Set ADMIN_JID in .env}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}
       ALLOW_S2S: ${ALLOW_S2S:-false}
+      MAM_RETENTION: ${MAM_RETENTION:-1w}
+      PROSODY_ADMIN_TOKEN: ${PROSODY_ADMIN_TOKEN:?Set a random 32+ char PROSODY_ADMIN_TOKEN in .env}
     entrypoint: ["/bin/sh", "/etc/prosody/entrypoint.sh"]
     volumes:
       - ./server/prosody.cfg.lua.template:/etc/prosody/prosody.cfg.lua.template:ro
       - ./server/entrypoint.sh:/etc/prosody/entrypoint.sh:ro
+      - ./server/modules:/usr/local/lib/prosody-modules:ro
       - prosody_data:/var/lib/prosody
       - prosody_certs:/etc/prosody/certs
+    networks:
+      - xmpp_net
+
+  auth-bridge:
+    build:
+      context: ./auth-bridge
+    restart: unless-stopped
+    # Internal-only on xmpp_net; public routes are exposed under /auth/* via Caddy.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PORT: "3001"
+      TRUST_PROXY: "1"
+      FIREBASE_SA_JSON: /run/secrets/firebase-sa.json
+      RESEND_API_KEY: ${RESEND_API_KEY:?Set RESEND_API_KEY in .env}
+      RESEND_FROM: ${RESEND_FROM:?Set RESEND_FROM in .env}
+      APP_BASE_URL: ${APP_BASE_URL:?Set APP_BASE_URL in .env}
+      ALLOWED_ORIGINS: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}
+      XMPP_DOMAIN: ${XMPP_DOMAIN:?Set XMPP_DOMAIN in .env}
+      PROSODY_ADMIN_URL: ${PROSODY_ADMIN_URL:-http://prosody:5280}
+      PROSODY_ADMIN_TOKEN: ${PROSODY_ADMIN_TOKEN:?Set PROSODY_ADMIN_TOKEN in .env}
+      VERIFICATION_COOLDOWN_SECONDS: ${VERIFICATION_COOLDOWN_SECONDS:-60}
+      RESET_COOLDOWN_SECONDS: ${RESET_COOLDOWN_SECONDS:-120}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-20}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    volumes:
+      - ${FIREBASE_SA_JSON:?Set FIREBASE_SA_JSON host path in .env}:/run/secrets/firebase-sa.json:ro
+    depends_on:
+      - prosody
     networks:
       - xmpp_net
 

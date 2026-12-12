@@ -1,26 +1,36 @@
-# Split Deployment: Converse.js on GitHub Pages
+# Split Deployment: Static Client on GitHub Pages
 
-Use this option if you want GitHub Pages to host the static Converse.js bundle (`web/`) while your VPS runs only Prosody + Caddy for `wss://` and `/file_share/*`.
+Use this option if you want GitHub Pages to serve `web/` (Converse.js) and `web/account/` (Account Portal) while your VPS runs Prosody, `auth-bridge`, and Caddy for TLS.
 
-1. On your **VPS**, add your GitHub Pages origin to `WEB_ORIGIN` in `.env` and restart Prosody:
+1. On your **VPS**, add your GitHub Pages origin to `WEB_ORIGIN` in `.env` (this updates both Prosody's `cross_domain_websocket` and `auth-bridge`'s CORS allowlist) and restart:
    ```bash
    WEB_ORIGIN=https://chat.example.com,https://defconradio.github.io
    docker compose up -d
    ```
 
-2. In **`web/config.js`**, point Converse.js at your VPS WebSocket URL:
+2. Add your GitHub Pages host (e.g. `defconradio.github.io`) under **Firebase Console → Authentication → Settings → Authorized domains** and point `APP_BASE_URL` in `.env` to where `/account/` is hosted (e.g. `https://defconradio.github.io/prosody-webchat`).
+
+3. In **`web/config.js`**, set both your VPS WebSocket URL and `authBridgeUrl` (plus your public `firebase` snippet and optional `turnstileSiteKey`):
    ```js
    window.XMPP_CONFIG = {
      defaultWsUrl: 'wss://chat.example.com/xmpp-websocket',
+     authBridgeUrl: 'https://chat.example.com/auth',
      defaultDomain: 'chat.example.com',
      mucDomain: 'conference.chat.example.com',
      defaultRoom: 'general@conference.chat.example.com',
      lockDomain: true,
      theme: 'classic',
+     turnstileSiteKey: '',
+     firebase: {
+       apiKey: '...',
+       authDomain: 'your-project.firebaseapp.com',
+       projectId: 'your-project',
+       appId: '1:...:web:...',
+     },
    };
    ```
 
-3. In GitHub, add `.github/workflows/pages.yml` and enable **Settings → Pages → Source: GitHub Actions**. The workflow runs `./scripts/fetch-converse.sh` during the build step so the exact pinned, SHA-512 verified Converse.js release is published without committing vendor assets to Git:
+4. In GitHub, add `.github/workflows/pages.yml` and enable **Settings → Pages → Source: GitHub Actions**. It fetches and SHA-512 verifies the pinned Converse.js bundle during deploy:
 
 ```yaml
 name: Deploy Converse.js to GitHub Pages

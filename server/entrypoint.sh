@@ -18,6 +18,8 @@ PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${XMPP_DOMAIN}}"
 ADMIN_JID="${ADMIN_JID:-}"
 WEB_ORIGIN="${WEB_ORIGIN:-}"
 ALLOW_S2S="${ALLOW_S2S:-false}"
+MAM_RETENTION="${MAM_RETENTION:-1w}"
+PROSODY_ADMIN_TOKEN="${PROSODY_ADMIN_TOKEN:-}"
 
 # Strip a single trailing slash if provided.
 PUBLIC_BASE_URL="${PUBLIC_BASE_URL%/}"
@@ -25,12 +27,19 @@ PUBLIC_BASE_URL="${PUBLIC_BASE_URL%/}"
 HOST_RE='^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'
 JID_RE='^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'
 ORIGIN_RE='^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
+MAM_RE='^(off|never|[1-9][0-9]{0,3}[dwmy])$'
+TOKEN_RE='^[A-Za-z0-9._~+/=-]{32,128}$'
 
 require_match "XMPP_DOMAIN" "$XMPP_DOMAIN" "$HOST_RE"
 require_match "MUC_DOMAIN" "$MUC_DOMAIN" "$HOST_RE"
 require_match "UPLOAD_DOMAIN" "$UPLOAD_DOMAIN" "$HOST_RE"
 require_match "PUBLIC_BASE_URL" "$PUBLIC_BASE_URL" "$ORIGIN_RE"
 require_match "ADMIN_JID" "$ADMIN_JID" "$JID_RE"
+require_match "MAM_RETENTION" "$MAM_RETENTION" "$MAM_RE"
+
+if [ -n "$PROSODY_ADMIN_TOKEN" ]; then
+  require_match "PROSODY_ADMIN_TOKEN" "$PROSODY_ADMIN_TOKEN" "$TOKEN_RE"
+fi
 
 if [ -z "$WEB_ORIGIN" ]; then
   echo "Error: WEB_ORIGIN is required" >&2
@@ -65,19 +74,58 @@ else
   S2S_DISABLED='    "s2s";'
 fi
 
+if [ "$MAM_RETENTION" = "off" ]; then
+  MAM_MODULE=""
+  MAM_CONFIG="-- MAM disabled (MAM_RETENTION=off)."
+  MUC_MAM_CONFIG=""
+else
+  MAM_MODULE='    "mam";'
+  MAM_CONFIG="archive_expires_after = \"${MAM_RETENTION}\""
+  MUC_MAM_CONFIG='    modules_enabled = { "muc_mam" }'
+fi
+
+if [ -n "$PROSODY_ADMIN_TOKEN" ]; then
+  PROVISION_CONFIG="    modules_enabled = { \"internal_provision\" }\n    internal_provision_token = \"${PROSODY_ADMIN_TOKEN}\""
+else
+  PROVISION_CONFIG="    -- internal_provision disabled (set PROSODY_ADMIN_TOKEN to enable auth-bridge provisioning)."
+fi
+
 mkdir -p /var/run/prosody /var/lib/prosody
 chown prosody:prosody /var/run/prosody /var/lib/prosody 2>/dev/null || true
 
-sed \
-  -e "s|__XMPP_DOMAIN__|${XMPP_DOMAIN}|g" \
-  -e "s|__MUC_DOMAIN__|${MUC_DOMAIN}|g" \
-  -e "s|__UPLOAD_DOMAIN__|${UPLOAD_DOMAIN}|g" \
-  -e "s|__PUBLIC_BASE_URL__|${PUBLIC_BASE_URL}|g" \
-  -e "s|__ADMIN_JID__|${ADMIN_JID}|g" \
-  -e "s|__WEB_ORIGINS_LUA__|${WEB_ORIGINS_LUA}|g" \
-  -e "s|__S2S_MODULE__|${S2S_MODULE}|g" \
-  -e "s|__S2S_DISABLED__|${S2S_DISABLED}|g" \
-  /etc/prosody/prosody.cfg.lua.template > /etc/prosody/prosody.cfg.lua
+# Write generated config readable only by prosody since it may hold internal_provision_token.
+umask 077
+awk \
+  -v xmpp_domain="$XMPP_DOMAIN" \
+  -v muc_domain="$MUC_DOMAIN" \
+  -v upload_domain="$UPLOAD_DOMAIN" \
+  -v public_base_url="$PUBLIC_BASE_URL" \
+  -v admin_jid="$ADMIN_JID" \
+  -v web_origins_lua="$WEB_ORIGINS_LUA" \
+  -v s2s_module="$S2S_MODULE" \
+  -v s2s_disabled="$S2S_DISABLED" \
+  -v mam_module="$MAM_MODULE" \
+  -v mam_config="$MAM_CONFIG" \
+  -v muc_mam_config="$MUC_MAM_CONFIG" \
+  -v provision_config="$PROVISION_CONFIG" \
+  '{
+    gsub(/__XMPP_DOMAIN__/, xmpp_domain)
+    gsub(/__MUC_DOMAIN__/, muc_domain)
+    gsub(/__UPLOAD_DOMAIN__/, upload_domain)
+    gsub(/__PUBLIC_BASE_URL__/, public_base_url)
+    gsub(/__ADMIN_JID__/, admin_jid)
+    gsub(/__WEB_ORIGINS_LUA__/, web_origins_lua)
+    gsub(/__S2S_MODULE__/, s2s_module)
+    gsub(/__S2S_DISABLED__/, s2s_disabled)
+    gsub(/__MAM_MODULE__/, mam_module)
+    gsub(/__MAM_CONFIG__/, mam_config)
+    gsub(/__MUC_MAM_CONFIG__/, muc_mam_config)
+    gsub(/__PROVISION_CONFIG__/, provision_config)
+    print
+  }' /etc/prosody/prosody.cfg.lua.template > /etc/prosody/prosody.cfg.lua
+chmod 600 /etc/prosody/prosody.cfg.lua
+chown prosody:prosody /etc/prosody/prosody.cfg.lua 2>/dev/null || true
+umask 022
 
 if command -v runuser >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then
   exec runuser -u prosody -- prosody -F --config /etc/prosody/prosody.cfg.lua
