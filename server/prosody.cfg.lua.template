@@ -76,7 +76,9 @@ http_cors_override = {
         enabled = true;
         headers = {
             Authorization = true;
-            "Content-Type" = true;
+            -- Quoted keys require bracket syntax in a Lua table constructor;
+            -- `"Content-Type" = true` is a syntax error and Prosody refuses to start.
+            ["Content-Type"] = true;
         };
     };
 }
