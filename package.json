@@ -1,0 +1,10 @@
+{
+  "name": "prosody-webchat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static Converse.js web client and Account Portal for the Prosody XMPP stack.",
+  "scripts": {
+    "test": "node --test scripts/converse-config.test.mjs"
+  }
+}

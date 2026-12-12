@@ -21,7 +21,10 @@ services:
       - xmpp_net
 
   prosody:
-    image: prosodyim/prosody:latest
+    # Pinned: the "latest" tag does not exist for prosodyim/prosody (published tags are
+    # trunk, 13.0, 0.12, 0.11). 13.0 ships the modules this config relies on
+    # (mam, muc_mam, http_file_share, websocket, admin_shell).
+    image: prosodyim/prosody:13.0
     restart: unless-stopped
     # Port 5280 (internal HTTP/WebSocket/File Share/internal_provision) is intentionally NOT published.
     # Keep 5222 exposed only if native desktop/mobile XMPP clients (Conversations, Monal, Dino, Gajim) connect directly.
