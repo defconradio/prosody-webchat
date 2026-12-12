@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create an account, verify your email, claim your XMPP handle, or rotate your chat app-password.">
+  <title>Account Portal — XMPP Chat</title>
+  <link rel="stylesheet" href="./account.css">
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <h1>Account Portal</h1>
+        <p class="subtitle">Self-service signup and XMPP handle management</p>
+      </div>
+      <a class="link-quiet" href="../">Back to chat</a>
+    </header>
+
+    <div id="statusBanner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <section id="configMissingSection" class="card" hidden>
+      <h2>Account portal not configured</h2>
+      <p>
+        Add your public Firebase Web SDK configuration to <code>web/config.js</code>
+        under <code>window.XMPP_CONFIG.firebase</code> and ensure <code>auth-bridge</code>
+        is running. See <code>docs/auth-setup.md</code> for the full checklist.
+      </p>
+    </section>
+
+    <section id="signedOutSection" class="card" hidden>
+      <div class="tabs" role="tablist" aria-label="Account access mode">
+        <button id="tabSignIn" type="button" role="tab" aria-selected="true" class="tab is-active">
+          Sign in
+        </button>
+        <button id="tabSignUp" type="button" role="tab" aria-selected="false" class="tab">
+          Create account
+        </button>
+      </div>
+
+      <form id="authForm" class="stack" novalidate>
+        <label class="field">
+          <span>Email</span>
+          <input id="emailInput" type="email" autocomplete="email" required placeholder="you@example.com">
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="passwordInput" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters">
+        </label>
+        <button id="authSubmitBtn" type="submit" class="btn btn-primary">Sign in</button>
+      </form>
+
+      <div class="divider"><span>or</span></div>
+
+      <button id="googleBtn" type="button" class="btn btn-secondary btn-block">
+        Continue with Google
+      </button>
+
+      <details class="reset-details">
+        <summary>Forgot web account password?</summary>
+        <form id="resetForm" class="stack reset-form" novalidate>
+          <p class="hint">
+            This resets your <strong>Firebase web portal login only</strong>. It does
+            <em>not</em> change an already-issued XMPP chat app-password. To change your
+            XMPP password, sign in and rotate it here.
+          </p>
+          <label class="field">
+            <span>Account email</span>
+            <input id="resetEmailInput" type="email" autocomplete="email" required placeholder="you@example.com">
+          </label>
+          <div id="resetTurnstile" class="turnstile-slot"></div>
+          <button type="submit" class="btn btn-secondary">Send reset link</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="signedInBar" class="account-bar" hidden>
+      <span id="signedInEmail" class="mono"></span>
+      <button id="signOutBtn" type="button" class="btn btn-quiet">Sign out</button>
+    </section>
+
+    <section id="verifySection" class="card stack" hidden>
+      <h2>Verify your email</h2>
+      <p>
+        Before claiming a chat handle, confirm your email address using the link we send via Resend.
+      </p>
+      <div id="verifyTurnstile" class="turnstile-slot"></div>
+      <div class="actions">
+        <button id="sendVerifyBtn" type="button" class="btn btn-primary">Send verification email</button>
+        <button id="refreshVerifyBtn" type="button" class="btn btn-secondary">I verified — refresh status</button>
+      </div>
+    </section>
+
+    <section id="claimSection" class="card stack" hidden>
+      <h2>Claim your permanent XMPP handle</h2>
+      <p class="hint">
+        3–32 characters: lowercase letters, digits, <code>.</code>, <code>_</code>, or <code>-</code>
+        (must start and end with a letter or digit). Handles are permanent and remain tied to your
+        account even if your email address changes.
+      </p>
+      <form id="claimForm" class="stack" novalidate>
+        <label class="field">
+          <span>Handle</span>
+          <div class="handle-input">
+            <input id="handleInput" type="text" required minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]" autocomplete="username" placeholder="alice">
+            <span id="handleDomainSuffix" class="handle-suffix"></span>
+          </div>
+        </label>
+        <button id="claimBtn" type="submit" class="btn btn-primary">Claim handle &amp; generate password</button>
+      </form>
+    </section>
+
+    <section id="activeSection" class="card stack" hidden>
+      <h2>Your XMPP identity</h2>
+      <div class="kv">
+        <span class="kv-label">Chat address (JID)</span>
+        <code id="activeJid" class="mono"></code>
+      </div>
+      <p class="hint">
+        Your XMPP app-password is never stored in plain text. If you lose it or want to revoke access
+        on an old device, generate a new one below.
+      </p>
+      <p class="warning-text">
+        Rotating your XMPP password immediately disconnects all other signed-in browsers, phones, and desktop apps.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="../">Open chat</a>
+        <button id="rotateBtn" type="button" class="btn btn-secondary">Rotate XMPP password</button>
+      </div>
+    </section>
+
+    <section id="pendingSection" class="card stack" hidden>
+      <h2>Handle reservation pending</h2>
+      <p>
+        Your handle reservation (<code id="pendingJid" class="mono"></code>) is awaiting completion.
+        Please try refreshing shortly or contact a community admin.
+      </p>
+    </section>
+
+    <section id="revokedSection" class="card stack" hidden>
+      <h2>Account revoked</h2>
+      <p>
+        This XMPP account (<code id="revokedJid" class="mono"></code>) has been permanently revoked.
+        Revoked handles cannot be re-claimed.
+      </p>
+    </section>
+
+    <section id="secretCard" class="card secret-card stack" hidden>
+      <h2>Save your XMPP app-password (shown once)</h2>
+      <p class="hint">
+        Copy this password into a password manager if you also sign in from native XMPP apps
+        (Conversations, Monal, Dino, Gajim). It cannot be displayed again once cleared.
+      </p>
+      <div class="secret-row">
+        <span class="kv-label">JID</span>
+        <div class="copy-group">
+          <input id="secretJid" type="text" readonly class="mono">
+          <button type="button" class="btn btn-secondary" data-copy="secretJid">Copy</button>
+        </div>
+      </div>
+      <div class="secret-row">
+        <span class="kv-label">XMPP app-password</span>
+        <div class="copy-group">
+          <input id="secretPassword" type="text" readonly class="mono">
+          <button type="button" class="btn btn-secondary" data-copy="secretPassword">Copy</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="openChatHandoffBtn" type="button" class="btn btn-primary">Open chat in this browser</button>
+        <button id="clearSecretBtn" type="button" class="btn btn-quiet">Clear from screen</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="../config.js"></script>
+  <script type="module" src="./account.js"></script>
+</body>
+</html>

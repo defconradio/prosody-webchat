@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users may read their own handle mapping document; all writes go through auth-bridge (Admin SDK).
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Permanent handle uniqueness and revocation tombstones are backend-only.
+    match /handles/{localpart} {
+      allow read, write: if false;
+    }
+
+    // Per-uid verification and per-email reset cooldown records are backend-only.
+    match /rate_limits/{key} {
+      allow read, write: if false;
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

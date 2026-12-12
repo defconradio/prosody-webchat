@@ -40,6 +40,10 @@ case "$CMD" in
     docker compose exec prosody prosodyctl shell module reload tls || true
     echo "Certificates synced for ${DOMAIN}."
     ;;
+  sync-revocations)
+    shift
+    docker compose exec -T auth-bridge node src/sync-revocations.mjs "$@"
+    ;;
   status)
     docker compose ps
     ;;
@@ -55,6 +59,7 @@ Commands:
   passwd <user@domain>      Change an existing user's password
   deluser <user@domain>     Remove an XMPP user
   sync-certs <domain>       Copy Caddy TLS cert/key to Prosody for port 5222 native clients
+  sync-revocations [--dry-run]  Disable/delete disabled or deleted Firebase users in Prosody
   status                    Show running containers
   logs [service]            Follow container logs (caddy or prosody)
 USAGE

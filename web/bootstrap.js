@@ -3,6 +3,9 @@ const DOMAIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 const BARE_JID_RE = /^[^\s@/"'&<>:]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 const ALLOWED_THEMES = new Set(['classic', 'dracula', 'cyberpunk']);
 
+export const HANDOFF_STORAGE_KEY = 'xmpp_one_time_handoff';
+const HANDOFF_TTL_MS = 60_000;
+
 export function isLoopbackHost(hostname) {
   return LOOPBACK_HOSTS.has(String(hostname || '').toLowerCase());
 }
@@ -35,6 +38,59 @@ export function validateWebSocketUrl(raw) {
   throw new Error('Only wss:// URLs are permitted outside loopback development hosts.');
 }
 
+export function resolveAuthBridgeUrl(userConfig = {}, loc) {
+  const raw = userConfig?.authBridgeUrl;
+  if (typeof raw === 'string' && raw.trim()) {
+    let parsed;
+    try {
+      parsed = new URL(raw.trim());
+    } catch {
+      throw new Error('authBridgeUrl is malformed.');
+    }
+    const isHttpLoopback = parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname);
+    if (parsed.protocol !== 'https:' && !isHttpLoopback) {
+      throw new Error('authBridgeUrl must use https:// outside loopback development hosts.');
+    }
+    return parsed.toString().replace(/\/+$/, '');
+  }
+  if (!loc || !loc.origin) {
+    throw new Error('Cannot derive authBridgeUrl without a page origin.');
+  }
+  return `${loc.origin.replace(/\/+$/, '')}/auth`;
+}
+
+export function consumeOneTimeHandoff(storage, nowMs = Date.now()) {
+  if (!storage || typeof storage.getItem !== 'function') {
+    return null;
+  }
+  let raw = null;
+  try {
+    raw = storage.getItem(HANDOFF_STORAGE_KEY);
+    storage.removeItem(HANDOFF_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.jid !== 'string' ||
+      !BARE_JID_RE.test(parsed.jid) ||
+      typeof parsed.password !== 'string' ||
+      parsed.password.length < 16 ||
+      typeof parsed.createdAt !== 'number' ||
+      nowMs - parsed.createdAt > HANDOFF_TTL_MS ||
+      parsed.createdAt > nowMs + 5_000
+    ) {
+      return null;
+    }
+    return { jid: parsed.jid, password: parsed.password };
+  } catch {
+    return null;
+  }
+}
+
 function optionalDomain(value, label) {
   if (value === undefined || value === null || String(value).trim() === '') {
     return undefined;
@@ -57,7 +113,7 @@ function optionalBareJid(value, label) {
   return cleaned;
 }
 
-export function buildConverseOptions(userConfig = {}, loc) {
+export function buildConverseOptions(userConfig = {}, loc, handoff = null) {
   const cfg = userConfig && typeof userConfig === 'object' ? userConfig : {};
   const websocketUrl = cfg.defaultWsUrl
     ? validateWebSocketUrl(cfg.defaultWsUrl)
@@ -90,6 +146,12 @@ export function buildConverseOptions(userConfig = {}, loc) {
     dark_theme: 'dracula',
     loglevel: 'warn',
   };
+
+  if (handoff && handoff.jid && handoff.password) {
+    options.jid = handoff.jid;
+    options.password = handoff.password;
+    options.auto_login = true;
+  }
 
   if (defaultDomain) {
     options.default_domain = defaultDomain;

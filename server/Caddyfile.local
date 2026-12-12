@@ -5,6 +5,11 @@
 		-Server
 	}
 
+	@blocked path /internal_provision /internal_provision/* /http-bind /http-bind/*
+	handle @blocked {
+		respond 404
+	}
+
 	@websocket path /xmpp-websocket
 	handle @websocket {
 		reverse_proxy prosody:5280 {
@@ -20,6 +25,15 @@
 		reverse_proxy prosody:5280 {
 			header_up Host upload.localhost
 			header_up X-Forwarded-Proto http
+		}
+	}
+
+	handle_path /auth/* {
+		header Cache-Control "no-store"
+		reverse_proxy auth-bridge:3001 {
+			header_up Host {host}
+			header_up X-Forwarded-Proto http
+			header_up X-Forwarded-For {remote_host}
 		}
 	}
 

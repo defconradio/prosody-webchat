@@ -4,6 +4,8 @@ daemonize = false
 pidfile = "/var/run/prosody/prosody.pid"
 admins = { "__ADMIN_JID__" }
 
+plugin_paths = { "/usr/local/lib/prosody-modules" }
+
 modules_enabled = {
     "roster";
     "saslauth";
@@ -20,7 +22,7 @@ modules_enabled = {
     "time";
     "uptime";
     "version";
-    "mam";
+__MAM_MODULE__
     "smacks";
     "csi_simple";
     "websocket";
@@ -33,8 +35,8 @@ modules_disabled = {
 __S2S_DISABLED__
 }
 
--- Keep in-band registration closed so accounts can only be provisioned via
--- ./scripts/xmpp-ctl.sh or a future verified auth bridge (see TODO.md).
+-- Keep in-band registration permanently closed; self-signup goes through auth-bridge
+-- (Firebase Auth + Resend email verification + Firestore handle transaction).
 allow_registration = false
 authentication = "internal_hashed"
 
@@ -44,16 +46,16 @@ s2s_require_encryption = true
 s2s_secure_auth = true
 allow_unencrypted_plain_auth = false
 
--- Caddy terminates HTTPS on the public interface and forwards /xmpp-websocket
--- and /file_share/* over the private Docker bridge network to port 5280.
+-- Caddy terminates HTTPS on the public interface and forwards only /xmpp-websocket
+-- and /file_share/* over xmpp_net to port 5280. /internal_provision/* is never proxied.
 http_ports = { 5280 }
 http_interfaces = { "*" }
 consider_websocket_secure = true
 trusted_proxies = { "127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16" }
 cross_domain_websocket = { __WEB_ORIGINS_LUA__ }
 
--- Keep 7 days of Message Archive Management history (XEP-0313).
-archive_expires_after = "1w"
+-- Message Archive Management retention (XEP-0313). Controlled via MAM_RETENTION env var.
+__MAM_CONFIG__
 
 log = {
     info = "*console";
@@ -62,11 +64,12 @@ log = {
 certificates = "/etc/prosody/certs"
 
 VirtualHost "__XMPP_DOMAIN__"
+__PROVISION_CONFIG__
 
 Component "__MUC_DOMAIN__" "muc"
     name = "Group chat"
     restrict_room_creation = "local"
-    modules_enabled = { "muc_mam" }
+__MUC_MAM_CONFIG__
 
 Component "__UPLOAD_DOMAIN__" "http_file_share"
     name = "File uploads"
