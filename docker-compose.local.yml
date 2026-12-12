@@ -1,4 +1,5 @@
 # Local loopback-only override for testing without a domain or TLS certificate:
+#   ./scripts/fetch-converse.sh
 #   cp .env.example .env
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 #   open http://127.0.0.1:8080
@@ -6,6 +7,8 @@ services:
   caddy:
     ports: !override
       - "127.0.0.1:8080:8080"
+    environment:
+      UPLOAD_DOMAIN: upload.localhost
     volumes:
       - ./server/Caddyfile.local:/etc/caddy/Caddyfile:ro
       - ./web:/srv/web:ro
@@ -16,6 +19,8 @@ services:
     environment:
       XMPP_DOMAIN: localhost
       MUC_DOMAIN: conference.localhost
+      UPLOAD_DOMAIN: upload.localhost
+      PUBLIC_BASE_URL: http://127.0.0.1:8080
       ADMIN_JID: admin@localhost
       WEB_ORIGIN: http://127.0.0.1:8080,http://localhost:8080
       ALLOW_S2S: "false"

@@ -13,6 +13,16 @@
 		}
 	}
 
+	@file_share path /file_share/*
+	handle @file_share {
+		header Content-Security-Policy "default-src 'none'; sandbox"
+		header X-Content-Type-Options "nosniff"
+		reverse_proxy prosody:5280 {
+			header_up Host upload.localhost
+			header_up X-Forwarded-Proto http
+		}
+	}
+
 	handle {
 		root * /srv/web
 		file_server

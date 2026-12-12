@@ -7,7 +7,8 @@
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		# Converse.js/Lit requires 'unsafe-inline' for component stylesheets; scripts remain strictly self-hosted.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 
@@ -15,6 +16,18 @@
 	handle @websocket {
 		reverse_proxy prosody:5280 {
 			header_up Host {$XMPP_DOMAIN:{host}}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	@file_share path /file_share/*
+	handle @file_share {
+		# Sandbox uploaded user files so HTML/SVG uploads can never execute scripts on this origin.
+		header Content-Security-Policy "default-src 'none'; sandbox"
+		header X-Content-Type-Options "nosniff"
+		header Content-Disposition "attachment"
+		reverse_proxy prosody:5280 {
+			header_up Host {$UPLOAD_DOMAIN}
 			header_up X-Forwarded-Proto {scheme}
 		}
 	}

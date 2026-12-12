@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+web/vendor/converse/
 data/
 certs/
 caddy-data/

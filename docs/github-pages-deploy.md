@@ -1,29 +1,34 @@
-# Split Deployment: Static Web Client on GitHub Pages
+# Split Deployment: Converse.js on GitHub Pages
 
-Use this option if you want GitHub Pages to serve `web/` while your VPS runs only Prosody + Caddy for `wss://`.
+Use this option if you want GitHub Pages to host the static Converse.js bundle (`web/`) while your VPS runs only Prosody + Caddy for `wss://` and `/file_share/*`.
 
 1. On your **VPS**, add your GitHub Pages origin to `WEB_ORIGIN` in `.env` and restart Prosody:
    ```bash
    WEB_ORIGIN=https://chat.example.com,https://defconradio.github.io
    docker compose up -d
    ```
-2. In **`web/config.js`**, set your VPS WebSocket URL:
+
+2. In **`web/config.js`**, point Converse.js at your VPS WebSocket URL:
    ```js
    window.XMPP_CONFIG = {
      defaultWsUrl: 'wss://chat.example.com/xmpp-websocket',
      defaultDomain: 'chat.example.com',
+     mucDomain: 'conference.chat.example.com',
      defaultRoom: 'general@conference.chat.example.com',
+     lockDomain: true,
+     theme: 'classic',
    };
    ```
-3. In GitHub, add `.github/workflows/pages.yml` and enable **Settings → Pages → Source: GitHub Actions**:
+
+3. In GitHub, add `.github/workflows/pages.yml` and enable **Settings → Pages → Source: GitHub Actions**. The workflow runs `./scripts/fetch-converse.sh` during the build step so the exact pinned, SHA-512 verified Converse.js release is published without committing vendor assets to Git:
 
 ```yaml
-name: Deploy static client to GitHub Pages
+name: Deploy Converse.js to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths: ["web/**"]
+    paths: ["web/**", "scripts/fetch-converse.sh"]
   workflow_dispatch:
 
 permissions:
@@ -33,7 +38,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-progress: true
 
 jobs:
   deploy:
@@ -43,6 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch verified Converse.js bundle
+        run: ./scripts/fetch-converse.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

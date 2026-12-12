@@ -8,6 +8,7 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
       XMPP_DOMAIN: ${XMPP_DOMAIN:?Set XMPP_DOMAIN in .env}
+      UPLOAD_DOMAIN: ${UPLOAD_DOMAIN:-upload.chat.example.com}
     volumes:
       - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./web:/srv/web:ro
@@ -21,14 +22,16 @@ services:
   prosody:
     image: prosodyim/prosody:latest
     restart: unless-stopped
-    # Port 5280 (internal HTTP/WebSocket) is intentionally NOT published to the host.
-    # All browser traffic enters through Caddy over TLS (/xmpp-websocket).
-    # Keep 5222 exposed only if native desktop/mobile XMPP clients (Conversations, Dino, Gajim) connect directly.
+    # Port 5280 (internal HTTP/WebSocket/File Share) is intentionally NOT published.
+    # Browser traffic enters exclusively through Caddy over TLS.
+    # Keep 5222 exposed only if native desktop/mobile XMPP clients (Conversations, Monal, Dino, Gajim) connect directly.
     ports:
       - "5222:5222"
     environment:
       XMPP_DOMAIN: ${XMPP_DOMAIN:?Set XMPP_DOMAIN in .env}
       MUC_DOMAIN: ${MUC_DOMAIN:?Set MUC_DOMAIN in .env}
+      UPLOAD_DOMAIN: ${UPLOAD_DOMAIN:-upload.chat.example.com}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       ADMIN_JID: ${ADMIN_JID:?Set ADMIN_JID in .env}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}
       ALLOW_S2S: ${ALLOW_S2S:-false}
