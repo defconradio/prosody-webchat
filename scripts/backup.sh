@@ -220,9 +220,11 @@ cmd_restore() {
   require_passphrase
   require_volume "$PROSODY_VOL"
 
-  local tmpdir
-  tmpdir="$(mktemp -d)"
-  trap 'rm -rf "$tmpdir"' EXIT
+  # Deliberately not `local`: the EXIT trap below runs after this function has
+  # returned, and under `set -u` a reference to a vanished local would fail.
+  RESTORE_TMPDIR="$(mktemp -d)"
+  trap 'rm -rf "${RESTORE_TMPDIR:-}"' EXIT
+  local tmpdir="$RESTORE_TMPDIR"
 
   echo "Extracting $file"
   gpg "${GPG_ARGS[@]}" -d "$file" | tar xzf - -C "$tmpdir"
@@ -254,6 +256,7 @@ cmd_restore() {
 
   echo "Restore complete. Verify an account still authenticates before trusting it:"
   echo "  ./scripts/xmpp-ctl.sh status"
+  echo "  docker compose exec -T prosody prosodyctl shell <<< 'user:list(\"<domain>\")'"
 }
 
 case "${1:-backup}" in
