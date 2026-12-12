@@ -24,6 +24,12 @@ It is served only on Prosody's private internal port `5280` (`xmpp_net`), and `s
    - Your VPS chat domain (e.g. `chat.example.com`)
    - If using split GitHub Pages hosting, your Pages host (e.g. `defconradio.github.io`)
    - `localhost` / `127.0.0.1` only while testing locally
+
+   > **Live value for `xmpp.lat`** (read back from the Firebase Admin API):
+   > ```json
+   > ["localhost","xmpp-lat.firebaseapp.com","xmpp-lat.web.app","xmpp.lat","www.xmpp.lat"]
+   > ```
+   > `xmpp-lat.firebaseapp.com` and `xmpp-lat.web.app` are added automatically by Firebase for the project's own hosting. The **MUC domain is deliberately absent** — `conference.xmpp.lat` is a Prosody-internal component name, not a browser origin, so it must never be added here.
 4. In **Google Cloud Console → APIs & Services → Credentials**, verify that your Web OAuth 2.0 client includes the exact Firebase handler callback URI:
    ```text
    https://<your-firebase-project-id>.firebaseapp.com/__/auth/handler
@@ -64,7 +70,59 @@ Because `POST /auth/send-reset` is unauthenticated, IP rate limiting alone canno
 
 When `TURNSTILE_SECRET_KEY` is set, `auth-bridge` requires a valid Turnstile token on both `/auth/send-reset` and `/auth/send-verification`. Per-user verification cooldowns and per-email reset cooldowns are stored in Firestore (`rate_limits/*`) so container restarts do not reset them.
 
-## 5. Configure `.env`, MAM retention, and start the stack
+## 5. Prosody version pinning
+
+`docker-compose.yml` pins an **exact** Prosody release:
+
+```yaml
+image: prosodyim/prosody:13.0
+```
+
+> **Do not use a floating tag.** The `prosodyim/prosody` repository publishes only `trunk`, `13.0`, `0.12` and `0.11` — there is **no `latest` tag**, so `image: prosodyim/prosody:latest` fails with `not found`. `trunk` is a rolling nightly that can change config semantics without notice, so it is unsuitable for a production deployment.
+
+### What is currently running
+
+| Item | Value |
+|---|---|
+| Image tag | `prosodyim/prosody:13.0` |
+| Digest | `sha256:a16187c6d836237a507184985c902cd4e58267390df23ebd6d111b0c30916d01` |
+| Build | `Prosody 13.0 nightly build 109 (2026-11-27)` |
+| Upstream release line | Prosody **13.0** — the current stable major release |
+
+`13.0` is the newest stable line: `trunk` is build `2118 (2026-12-10)`, i.e. a rolling development snapshot that is *newer* than the `13.0` image but is **not** a release.
+
+### Checking what you are running
+
+```bash
+docker compose exec -T prosody prosodyctl about
+docker image inspect prosodyim/prosody:13.0 --format '{{index .RepoDigests 0}}'
+```
+
+### Upgrading Prosody
+
+1. Read the upstream release notes for the new major version — **13.x changed several configuration options** (see below).
+2. Update the tag in `docker-compose.yml`.
+3. Pull, recreate, and verify:
+   ```bash
+   docker compose pull prosody
+   docker compose up -d prosody
+   docker compose exec -T prosody prosodyctl check config
+   docker compose logs prosody --tail=50
+   ```
+4. `prosodyctl check config` must report **no deprecation warnings** and no errors.
+
+### Prosody 13 configuration changes (breaking)
+
+These are the changes that affect this stack. Do not copy a pre-13.0 `prosody.cfg.lua` into a 13.0 server.
+
+| Old (≤ 0.12) | Prosody 13 replacement | Notes |
+|---|---|---|
+| `cross_domain_websocket = {...}` | `http_cors_override = { websocket = { origins = {...}; enabled = true; }; }` | The old option is **silently ignored** in 13.0 — it is only logged as deprecated, never enforced. Keeping it means WebSocket CORS is effectively open. |
+| `daemonize = false` | *(remove)* | Use the `-F` / `--foreground` command-line flag; the container already does this. |
+| `plugin_paths` must include the custom module directory | `plugin_paths = { "/usr/local/lib/prosody-modules" }` | Prosody 13 keeps bundled modules in `/usr/lib/prosody/modules`, and `setup_plugindir()` *prepends* your paths to that default. A custom module bind-mounted outside the image is invisible unless `plugin_paths` names it. |
+| TLS cipher strings | `tls_profile` / `tls_profile_version` | 13.0 negotiates TLS via named profiles. The default is `intermediate` (TLS 1.2+). The `modern` profile is TLS 1.3-only and adds the post-quantum `X25519MLKEM768` curve, which older clients may not support. |
+
+## 6. Configure `.env`, MAM retention, and start the stack
 
 1. Generate an internal provisioning token:
    ```bash
@@ -105,19 +163,52 @@ When `TURNSTILE_SECRET_KEY` is set, `auth-bridge` requires a valid Turnstile tok
 
 ### DNS records
 
-Only the apex and `www` A records are strictly required; everything else is optional but recommended.
+The table below is the **live configuration of `xmpp.lat`**, verified with `dig`. Hostnames are shown for the real deployment; substitute your own domain everywhere.
 
-| Record | Type | Value | Required? |
-|---|---|---|---|
-| `<domain>` | A | VPS IP | **Yes** — must be the same domain as `RESEND_FROM` |
-| `www.<domain>` | A | VPS IP | Recommended — a second authorized Firebase domain |
-| `upload.<domain>` | A | VPS IP | Recommended — XEP-0363 file share discovery |
-| `_xmpp-client._tcp.<domain>` | SRV | `0 0 5222 <domain>` | Recommended — native XMPP clients |
-| `_xmpp-server._tcp.<domain>` | SRV | `0 0 5269 <domain>` | Only if `ALLOW_S2S=true` |
+| Record | Type | Value | Required? | Purpose |
+|---|---|---|---|---|
+| `xmpp.lat` | A | `46.166.172.117` | **Yes** | Canonical apex. Must be the same domain as `RESEND_FROM`. |
+| `www.xmpp.lat` | A | `46.166.172.117` | Recommended | Second Firebase authorized domain; Caddy 308-redirects it to the apex. |
+| `upload.xmpp.lat` | A | `46.166.172.117` | Recommended | Hostname used by the XEP-0363 file-share component. |
+| `_xmpp-client._tcp.xmpp.lat` | SRV | `0 0 5222 xmpp.lat.` | Recommended | Native XMPP clients (Conversations, Monal, Dino, Gajim). |
+| `xmpp.lat` | TXT (SPF) | `v=spf1 include:spf.privateemail.com ~all` | **Yes** | Authorizes the mail provider. |
+| `resend._domainkey.xmpp.lat` | TXT | *(Resend-provided DKIM key)* | **Yes** | Signs outgoing mail. |
+| `_dmarc.xmpp.lat` | TXT | `v=DMARC1; p=none;` | Recommended | Currently **monitor-only** — see the note below. |
+| `xmpp.lat` | MX | `mx1.privateemail.com` / `mx2.privateemail.com` | Optional | Inbound mail. Not needed for sending. |
 
-> **The MUC domain needs no DNS record.** `MUC_DOMAIN` (e.g. `conference.example.com`) is only a Prosody-internal component name — it is *not* a Firebase authorized domain, not a Cloudflare record, and does not need to resolve publicly. Clients reach rooms through the main domain. Likewise `conference.` does **not** belong in Firebase's *Authorized domains* list.
+#### Records deliberately *not* configured
 
-## 6. Schedule suspension / deletion sync
+| Record | Why it is absent |
+|---|---|
+| `conference.xmpp.lat` (A/SRV) | `MUC_DOMAIN` is only a Prosody-internal component name. It needs no DNS record, is not a Firebase authorized domain, and is not a Cloudflare record. Clients reach rooms through the main domain. |
+| `_xmpp-server._tcp.xmpp.lat` | Only needed for server-to-server federation (`ALLOW_S2S=true` and the `5269` port mapping). |
+| `_xmpp-client._tcp.conference.xmpp.lat` | Optional MUC SRV; not required for clients to join rooms. |
+| `_xmpp-server._tcp.upload.xmpp.lat` | Optional; the file-share component is already reachable through Caddy. |
+| `upload.xmpp.lat` (TLS) | `upload.xmpp.lat` is **not** a public HTTPS origin. Uploads are served by Caddy at `https://xmpp.lat/file_share/`; `UPLOAD_DOMAIN` is only the internal `Host:` header Prosody matches. The A record exists so the hostname resolves, but nothing listens on 443 for it. |
+
+#### Tightening DMARC (recommended before public launch)
+
+`_dmarc.xmpp.lat` is currently `p=none`, which only *reports* spoofing and does not block it. Once you have confirmed legitimate mail flows correctly, tighten it:
+
+```text
+v=DMARC1; p=quarantine; adkim=r; aspf=r;
+```
+
+Move to `p=reject` only after `quarantine` has run cleanly for a few weeks.
+
+#### Verifying the setup
+
+```bash
+dig +short A xmpp.lat
+dig +short SRV _xmpp-client._tcp.xmpp.lat
+dig +short TXT xmpp.lat          # SPF
+dig +short TXT _dmarc.xmpp.lat    # DMARC
+dig +short TXT resend._domainkey.xmpp.lat   # DKIM
+```
+
+A common failure is a `www.` subdomain being used for `RESEND_FROM`: most mail providers treat `example.com` and `www.example.com` as **different domains**, and a send-only key that accepts one will reject the other with `403 This API key is not authorized to send emails from ...`.
+
+## 7. Schedule suspension / deletion sync
 
 When you disable or delete a user in Firebase Auth, `auth-bridge` rejects their Firebase ID token immediately (`verifyIdToken(idToken, true)`), and running `sync-revocations` deletes their Prosody account, disconnects active XMPP sessions, and permanently tombstones `handles/{localpart}` as `status: "revoked"` (so nobody else can ever re-claim that handle).
 
@@ -135,7 +226,7 @@ Run it every 10 minutes via `crontab -e` on the VPS (adjust `/opt/prosody-webcha
 
 > The log directory must be writable by the deploying user (the `deploy` user cannot write to `/var/log`), so use a path inside the clone and `mkdir -p logs` beforehand.
 
-## 7. Password model note for community members
+## 8. Password model note for community members
 
 - **Forgot web account password** resets the **Firebase portal login only**; it does **not** alter an already-issued XMPP chat app-password.
 - **Rotate XMPP password** (inside `/account/`) generates a fresh 24-byte random app-password, disconnects all currently connected browsers/phones/desktop clients, displays the new password once, and never stores it in plain text.
