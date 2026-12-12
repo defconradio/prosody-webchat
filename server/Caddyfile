@@ -4,9 +4,13 @@
 # download from an origin that never runs the chat client.
 (file_share_handler) {
 	# Sandbox uploaded user files so HTML/SVG uploads can never execute scripts on this origin.
-	header Content-Security-Policy "default-src 'none'; sandbox"
-	header X-Content-Type-Options "nosniff"
-	header Content-Disposition "attachment"
+	# The `>` prefix replaces rather than appends: mod_http_file_share sets its own
+	# Content-Security-Policy and serves "safe" types such as images with
+	# Content-Disposition: inline. Appending produced two conflicting values of each
+	# header, leaving it to the browser to pick one.
+	header >Content-Security-Policy "default-src 'none'; sandbox"
+	header >X-Content-Type-Options "nosniff"
+	header >Content-Disposition "attachment"
 	reverse_proxy prosody:5280 {
 		header_up Host {$UPLOAD_DOMAIN}
 		header_up X-Forwarded-Proto {scheme}
