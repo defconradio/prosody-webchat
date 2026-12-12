@@ -158,9 +158,21 @@ cmd_verify() {
     ( cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" )
   fi
 
-  echo "Contents (top level):"
-  gpg "${GPG_ARGS[@]}" -d "$file" 2>/dev/null | tar tzf - \
-    | awk -F/ 'NF<=2 && $0 ~ /[^/]$/ {print "  " $0}' | sort -u | head -20
+  local listing accounts uploads
+  listing="$(gpg "${GPG_ARGS[@]}" -d "$file" 2>/dev/null | tar tzf -)"
+  accounts="$(printf '%s\n' "$listing" | grep -c '/accounts/.*\.dat$' || true)"
+  uploads="$(printf '%s\n' "$listing" | grep -c 'file_share' || true)"
+
+  echo "Contents:"
+  printf '  %-28s %s\n' "prosody accounts" "$accounts"
+  printf '  %-28s %s\n' "shared file entries" "$uploads"
+  for section in prosody_data caddy_data host; do
+    if printf '%s\n' "$listing" | grep -q "^\./$section/"; then
+      printf '  %-28s %s\n' "$section" "present"
+    else
+      printf '  %-28s %s\n' "$section" "MISSING"
+    fi
+  done
   echo "OK"
 }
 
