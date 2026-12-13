@@ -1,0 +1,52 @@
+name: CodeQL
+
+# GH-600 Domain 4 "code scanning" signal for this Node/JS stack.
+# Findings appear under Security > Code scanning and as SARIF artifacts.
+# Required check in docs/ruleset.json (context: `analyze (javascript-typescript)` — the
+# matrix job name), so a new finding blocks the merge until it is triaged — fix the code or
+# validate it as a false positive, never suppress it silently.
+# finding blocks the merge until it is triaged — fix the code or validate it
+# as a false positive, never suppress it silently.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

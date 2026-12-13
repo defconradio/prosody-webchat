@@ -1,0 +1,64 @@
+name: Evaluation Gate
+
+# GH-600 Domain 4-6 evaluation workflow for this Prosody + auth-bridge stack.
+# Runs JS syntax checks and the zero-dependency node:test suites (client
+# regression suite, auth-bridge security suite, and the Domain 3-6 domain
+# slices), publishing durable evidence to the job summary and the
+# `evaluation-report` artifact (failing loudly if the artifact is missing).
+#
+# The job name is `quality-gate`, so the required status check context is
+# `quality-gate / quality-gate` — see docs/ruleset.json.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A called (reusable) workflow may only *downgrade* the permissions of its
+# caller, and unspecified scopes are `none`. quality-gate.yml requests
+# `pull-requests: write` for its optional PR-comment signal, so the caller must
+# grant it too — otherwise GitHub rejects the whole run at startup
+# ("startup_failure") and the required `quality-gate / quality-gate` check is
+# never reported. `contents: read` stays the floor for everything else.
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    uses: ./.github/workflows/quality-gate.yml
+    with:
+      apagar_lint: >-
+        node --check web/config.js &&
+        node --check web/bootstrap.js &&
+        node --check web/main.js &&
+        node --check web/account/account.js &&
+        node --check auth-bridge/src/config.mjs &&
+        node --check auth-bridge/src/email.mjs &&
+        node --check auth-bridge/src/firebase.mjs &&
+        node --check auth-bridge/src/prosody.mjs &&
+        node --check auth-bridge/src/rate-limit.mjs &&
+        node --check auth-bridge/src/server.mjs &&
+        node --check auth-bridge/src/service.mjs &&
+        node --check auth-bridge/src/sync-revocations.mjs &&
+        node --check auth-bridge/src/turnstile.mjs &&
+        node --check auth-bridge/src/validation.mjs &&
+        node --check scripts/session-state.mjs &&
+        node --check scripts/evaluation.mjs &&
+        node --check scripts/orchestration.mjs &&
+        node --check scripts/orchestrate.mjs &&
+        node --check scripts/guardrails.mjs &&
+        node --check scripts/enforce-guardrail.mjs
+      apagar_scan: >-
+        node --test scripts/converse-config.test.mjs &&
+        npm --prefix auth-bridge test &&
+        node --test scripts/session-state.test.mjs scripts/evaluation.test.mjs scripts/orchestration.test.mjs scripts/guardrails.test.mjs
+      apagar_fail_on_error: true
+      apagar_setup_node: true
+      apagar_comment: false

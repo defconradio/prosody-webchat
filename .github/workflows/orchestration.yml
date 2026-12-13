@@ -1,0 +1,173 @@
+# GH-600 Domain 5 multi-agent orchestration.
+#
+# Three specialists with disjoint ownership run in parallel via a matrix job;
+# each writes a durable handoff artifact. A fourth job waits for all of them
+# (`needs`) and consolidates the handoffs into one verdict with
+# scripts/orchestrate.mjs.
+#
+# Deliberately no Copilot CLI invocation: this workflow demonstrates the
+# coordination mechanics (matrix, needs, artifacts, concurrency) without a
+# token, so it stays deterministic and least-privilege. To run the custom agents
+# themselves, replace the role step with:
+#
+#   - run: npm install -g @github/copilot
+#   - env:
+#       COPILOT_GITHUB_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+#     run: |
+#       copilot --agent=${{ matrix.role }} \
+#         -p "Analyze as ${{ matrix.role }}: ${{ inputs.task }}" \
+#         --no-ask-user > handoff/${{ matrix.role }}.txt
+#
+name: Agent Orchestration
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Task handed to every specialist.
+        required: true
+        type: string
+        default: Review the current branch for credential handling, permissions, and validation evidence.
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Multiple agents land commits on the same PR branch; only the newest validation
+# run matters, so stale runs are cancelled. Never combine with `queue: max`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  specialist:
+    name: specialist (${{ matrix.role }})
+    runs-on: ubuntu-latest
+    strategy:
+      # One failing role must not cancel the others — every handoff matters.
+      fail-fast: false
+      matrix:
+        role: [reviewer, auditor, verifier]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      # Each role is bounded to its own owned paths (see
+      # .github/instructions/multi-agent-coordination.instructions.md) so two
+      # roles can never edit the same file.
+      - name: Record handoff for ${{ matrix.role }}
+        env:
+          ROLE: ${{ matrix.role }}
+          TASK: ${{ inputs.task || github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          mkdir -p handoff
+          # Resolve the diff base defensively: a PR usually has the base ref, a
+          # dispatch run may not, and actions/checkout can be shallow.
+          BASE=""
+          for candidate in "origin/${GITHUB_BASE_REF:-main}" "HEAD^"; do
+            if git rev-parse --verify --quiet "$candidate" >/dev/null; then
+              BASE="$candidate"
+              break
+            fi
+          done
+          if [ -n "$BASE" ]; then
+            CHANGED="$(git diff --name-only "$BASE...HEAD" 2>/dev/null || true)"
+          else
+            CHANGED=""
+          fi
+
+          case "$ROLE" in
+            reviewer)
+              EVIDENCE="$(printf '%s\n' "$CHANGED" | grep -E '^(web/|auth-bridge/src/)' || true)"
+              ;;
+            auditor)
+              EVIDENCE="$(printf '%s\n' "$CHANGED" | grep -E '^(\.github/|docs/|server/|docker-compose|firestore\.rules)' || true)"
+              ;;
+            verifier)
+              EVIDENCE="$(for f in web/config.js web/bootstrap.js web/main.js web/account/account.js $(find auth-bridge/src -name '*.mjs' 2>/dev/null | sort); do [ -f "$f" ] || continue; node --check "$f" >/dev/null 2>&1 && echo "node --check $f: passed" || echo "node --check $f: FAILED"; done)"
+              ;;
+          esac
+          ROLE="$ROLE" TASK="$TASK" EVIDENCE="$EVIDENCE" node -e '
+            const { writeFileSync } = require("node:fs");
+            const evidence = (process.env.EVIDENCE || "").split("\n").filter(Boolean);
+            const blocked = evidence.some((line) => line.includes("FAILED"));
+            const record = {
+              role: process.env.ROLE,
+              task: process.env.TASK || "unspecified task",
+              status: blocked ? "blocked" : "passed",
+              summary: evidence.length ? `${evidence.length} relevant path(s) inspected` : "no owned paths touched by this change",
+              findings: blocked ? evidence.filter((line) => line.includes("FAILED")) : [],
+              evidence,
+            };
+            writeFileSync(`handoff/${process.env.ROLE}.json`, `${JSON.stringify(record, null, 2)}\n`);
+          '
+
+      - name: Append handoff to the job summary (${{ matrix.role }})
+        run: |
+          {
+            echo "### ${{ matrix.role }} handoff"
+            echo
+            echo '```json'
+            cat "handoff/${{ matrix.role }}.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Durable handoff: the consolidation job resumes from this artifact, not
+      # from session or chat memory.
+      - name: Upload handoff artifact (${{ matrix.role }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: handoff-${{ matrix.role }}
+          path: handoff/${{ matrix.role }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  consolidate:
+    name: consolidate
+    # `needs` orders the pipeline: consolidation runs only after every
+    # specialist finished, and always runs so a missing handoff fails loudly
+    # instead of the job being skipped.
+    needs: [specialist]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Download every handoff artifact
+        uses: actions/download-artifact@v8
+        with:
+          path: handoff
+          pattern: handoff-*
+          merge-multiple: true
+
+      - name: Consolidate handoffs and write the durable verdict
+        env:
+          TASK: ${{ inputs.task || github.event.pull_request.title }}
+        run: |
+          node scripts/orchestrate.mjs \
+            --dir handoff \
+            --out orchestration/report.md \
+            --roles reviewer,auditor,verifier \
+            --task "${TASK:-unspecified task}"
+
+      - name: Upload the consolidated report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: orchestration-report
+          path: orchestration/report.md
+          if-no-files-found: error
+          retention-days: 7

@@ -12,6 +12,7 @@ data/
 certs/
 caddy-data/
 caddy-config/
+temp/
 .DS_Store
 *.log
 *.swp

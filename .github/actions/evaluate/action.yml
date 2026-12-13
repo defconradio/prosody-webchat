@@ -1,0 +1,134 @@
+name: Evaluate quality gate
+description: >-
+  Reusable, tool-agnostic quality gate for GH-600 Domain 4. Runs whatever lint/analysis and
+  code-scan commands the caller provides, writes an evidence report to the job summary and an
+  artifact, and can fail the job when a gate fails. It assumes no language or analyzer, so the same
+  action can be dropped into any repository.
+
+inputs:
+  apagar_lint:
+    description: Command that runs the project's lint / static analysis (leave empty to skip).
+    required: false
+    default: ""
+  apagar_scan:
+    description: Command that runs a code/security scan or test check (leave empty to skip).
+    required: false
+    default: ""
+  apagar_fail_on_error:
+    description: Fail the job when any configured gate exits non-zero ("true" or "false").
+    required: false
+    default: "false"
+  apagar_report_name:
+    description: Name of the uploaded evidence artifact.
+    required: false
+    default: evaluation-report
+  apagar_comment:
+    description: Post the report as a PR comment ("true" or "false"). No effect outside pull_request events.
+    required: false
+    default: "false"
+
+outputs:
+  apagar_status:
+    description: 'Overall gate status: "passed", "failed", or "skipped".'
+    value: ${{ steps.evaluate.outputs.apagar_status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run quality gate
+      id: evaluate
+      shell: bash
+      env:
+        APAGAR_LINT: ${{ inputs.apagar_lint }}
+        APAGAR_SCAN: ${{ inputs.apagar_scan }}
+        APAGAR_FAIL_ON_ERROR: ${{ inputs.apagar_fail_on_error }}
+        APAGAR_REPORT_NAME: ${{ inputs.apagar_report_name }}
+        APAGAR_COMMENT: ${{ inputs.apagar_comment }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -uo pipefail
+        mkdir -p evaluation
+        report="evaluation/report.md"
+        status="passed"
+
+        {
+          echo "# Domain 4 quality gate"
+          echo
+          echo "| Signal | Command | Result |"
+          echo "|---|---|---|"
+        } > "$report"
+
+        run_gate() {
+          local label="$1"
+          local command="$2"
+          local slug log
+          slug="$(echo "$label" | tr ' /' '__' | tr '[:upper:]' '[:lower:]')"
+          log="evaluation/$slug.log"
+
+          if [ -z "$command" ]; then
+            printf '| %s | _(not configured)_ | skipped |\n' "$label" >> "$report"
+            echo "::notice::$label gate is not configured — skipping."
+            return
+          fi
+
+          if bash -c "$command" > "$log" 2>&1; then
+            printf '| %s | `%s` | passed |\n' "$label" "$command" >> "$report"
+            echo "::notice::$label gate passed."
+          else
+            printf '| %s | `%s` | **failed** |\n' "$label" "$command" >> "$report"
+            echo "::error::$label gate failed — see the $label log in the $APAGAR_REPORT_NAME artifact."
+            status="failed"
+          fi
+
+          {
+            echo
+            echo "### $label"
+            echo
+            echo '```text'
+            tail -n 100 "$log"
+            echo '```'
+          } >> "$report"
+        }
+
+        run_gate "Lint / analysis" "$APAGAR_LINT"
+        run_gate "Tests / scan" "$APAGAR_SCAN"
+
+        shopt -s nullglob
+        logs=(evaluation/*.log)
+        if [ "${#logs[@]}" -eq 0 ]; then
+          status="skipped"
+        fi
+
+        {
+          echo
+          echo "**Status:** $status"
+        } >> "$report"
+
+        echo "apagar_status=$status" >> "$GITHUB_OUTPUT"
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+        # Domain 4 PR-comment signal: surface the evidence where review happens. Uses plain `gh`
+        # (no third-party action) and never fails the job if commenting is unavailable.
+        if [ "$APAGAR_COMMENT" = "true" ] && [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${GH_TOKEN:-}" ]; then
+          {
+            echo "### Domain 4 quality gate — $status"
+            echo
+            cat "$report"
+          } > evaluation/pr-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --repo "${{ github.repository }}" --body-file evaluation/pr-comment.md \
+            || echo "::warning::Could not post the evaluation comment (non-fatal)."
+        fi
+
+        if [ "$APAGAR_FAIL_ON_ERROR" = "true" ] && [ "$status" = "failed" ]; then
+          exit 1
+        fi
+
+    - name: Upload evaluation evidence
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.apagar_report_name }}
+        path: evaluation
+        if-no-files-found: error
+        retention-days: 7
