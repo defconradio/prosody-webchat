@@ -1,0 +1,37 @@
+# GH-600 Domain 4 "dependency review" signal.
+# Two dependency surfaces exist in this repository: the GitHub Actions used by
+# the workflows, and the npm dependencies of the auth-bridge service.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: "/auth-bridge"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - npm
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      auth-bridge:
+        patterns:
+          - "*"

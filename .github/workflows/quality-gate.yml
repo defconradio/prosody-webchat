@@ -1,0 +1,83 @@
+name: Quality Gate (reusable)
+
+# Reusable GH-600 Domain 4 evaluation gate. Call it from any repository:
+#
+#   jobs:
+#     quality-gate:
+#       uses: ./.github/workflows/quality-gate.yml
+#       with:
+#         apagar_lint: node --check web/main.js
+#         apagar_scan: node --test scripts/converse-config.test.mjs
+#         apagar_fail_on_error: true
+#         apagar_setup_node: true
+#
+# The gate is tool-agnostic: pass whatever commands the target project uses.
+
+on:
+  workflow_call:
+    inputs:
+      apagar_lint:
+        description: Command that runs the project's lint / syntax check (empty to skip).
+        required: false
+        type: string
+        default: ""
+      apagar_scan:
+        description: Command that runs tests or a code/security scan (empty to skip).
+        required: false
+        type: string
+        default: ""
+      apagar_setup:
+        description: Optional setup command run once before the gates.
+        required: false
+        type: string
+        default: ""
+      apagar_fail_on_error:
+        description: Fail the job when a configured gate exits non-zero.
+        required: false
+        type: boolean
+        default: false
+      apagar_setup_node:
+        description: Set up Node.js before running the gates.
+        required: false
+        type: boolean
+        default: false
+      apagar_comment:
+        description: Post the evidence report as a PR comment (pull_request events only).
+        required: false
+        type: boolean
+        default: false
+
+# Requested by this reusable workflow and therefore also required from any
+# caller (a called workflow can only downgrade, never expand, the caller's
+# grants). Callers that never set `apagar_comment: true` still have to grant
+# `pull-requests: write` or the caller run fails at startup.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  evaluate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        if: ${{ inputs.apagar_setup_node }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Project setup
+        if: ${{ inputs.apagar_setup != '' }}
+        run: ${{ inputs.apagar_setup }}
+
+      - name: Evaluate
+        id: evaluate
+        uses: ./.github/actions/evaluate
+        with:
+          apagar_lint: ${{ inputs.apagar_lint }}
+          apagar_scan: ${{ inputs.apagar_scan }}
+          apagar_fail_on_error: ${{ inputs.apagar_fail_on_error }}
+          apagar_comment: ${{ inputs.apagar_comment }}

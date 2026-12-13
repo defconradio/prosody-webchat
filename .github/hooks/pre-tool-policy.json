@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": ".github/hooks/scripts/pre-tool-policy.sh",
+        "timeoutSec": 30
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create|bash",
+        "bash": ".github/hooks/scripts/post-tool-observe.sh",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

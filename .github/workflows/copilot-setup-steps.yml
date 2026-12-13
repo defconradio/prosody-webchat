@@ -1,0 +1,44 @@
+name: Copilot Setup Steps
+
+# GH-600 Domain 2 — cloud-agent environment setup.
+#
+# This file prepares the environment the Copilot cloud agent starts in. It is
+# NOT the same as a workflow that runs `copilot -p`: this one only warms the
+# toolchain so the agent does not have to install dependencies mid-task.
+#
+# The job name MUST be `copilot-setup-steps` — GitHub matches the cloud-agent
+# setup job by that exact name.
+#
+# If a setup step fails, the remaining steps are skipped and the agent starts
+# with whatever environment exists. Keep the steps deterministic and idempotent.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: auth-bridge/package-lock.json
+
+      # The auth-bridge dependency tree (firebase-admin). `npm ci` needs the
+      # committed lockfile; if it is missing the step fails and the agent
+      # starts with the rest of the environment already warm.
+      - name: Install auth-bridge dependencies
+        working-directory: auth-bridge
+        run: npm ci --no-audit --no-fund
+
+      # Converse.js is pinned + checksum-verified by scripts/fetch-converse.sh.
+      # Running it here means the agent can serve and inspect the real client
+      # instead of an empty web/vendor/converse/.
+      - name: Install the pinned Converse.js bundle
+        run: ./scripts/fetch-converse.sh
