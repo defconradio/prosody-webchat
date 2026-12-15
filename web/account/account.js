@@ -15,6 +15,7 @@ import {
   getFirestore,
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import { HANDOFF_STORAGE_KEY, resolveAuthBridgeUrl } from '../bootstrap.js';
+import { ACCOUNT_BINDINGS, initContrastToggle, initI18n } from '../i18n.js';
 
 const cfg = window.XMPP_CONFIG || {};
 const el = (id) => document.getElementById(id);
@@ -30,6 +31,10 @@ const activeSection = el('activeSection');
 const pendingSection = el('pendingSection');
 const revokedSection = el('revokedSection');
 const secretCard = el('secretCard');
+
+const langToggleBtn = el('langToggleBtn');
+const contrastToggleBtn = el('contrastToggleBtn');
+const announcerEl = el('a11yAnnouncer');
 
 const tabSignIn = el('tabSignIn');
 const tabSignUp = el('tabSignUp');
@@ -56,21 +61,35 @@ const secretPassword = el('secretPassword');
 const openChatHandoffBtn = el('openChatHandoffBtn');
 const clearSecretBtn = el('clearSecretBtn');
 
+const i18n = initI18n(window, document, { bindings: ACCOUNT_BINDINGS });
+const contrast = initContrastToggle(window, document, {
+  button: contrastToggleBtn,
+  announcer: announcerEl,
+  translate: i18n.t,
+});
+
 let mode = 'signin';
 let turnstileWidgets = { reset: null, verify: null };
 let turnstileTokens = { reset: '', verify: '' };
 let pendingHandoff = null;
+let lastBannerState = null;
 
-function setBanner(message, kind = 'ok') {
+function setBanner(message, kind = 'ok', i18nKey = null, i18nVars = null) {
   if (!message) {
+    lastBannerState = null;
     statusBanner.hidden = true;
     statusBanner.textContent = '';
     statusBanner.className = 'banner';
     return;
   }
+  lastBannerState = i18nKey ? { kind, key: i18nKey, vars: i18nVars } : null;
   statusBanner.textContent = message;
   statusBanner.className = `banner is-${kind}`;
   statusBanner.hidden = false;
+}
+
+function setTranslatedBanner(key, kind = 'ok', vars = undefined) {
+  setBanner(i18n.t(key, vars), kind, key, vars);
 }
 
 function hideAllPanels() {
@@ -83,7 +102,7 @@ function hideAllPanels() {
   revokedSection.hidden = true;
 }
 
-function setMode(nextMode) {
+function setMode(nextMode, clearBanner = true) {
   mode = nextMode;
   const isSignUp = mode === 'signup';
   tabSignIn.classList.toggle('is-active', !isSignUp);
@@ -91,8 +110,27 @@ function setMode(nextMode) {
   tabSignIn.setAttribute('aria-selected', String(!isSignUp));
   tabSignUp.setAttribute('aria-selected', String(isSignUp));
   passwordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
-  authSubmitBtn.textContent = isSignUp ? 'Create account' : 'Sign in';
-  setBanner('');
+  authSubmitBtn.textContent = i18n.t(isSignUp ? 'account.submitSignUp' : 'account.submitSignIn');
+  if (clearBanner) {
+    setBanner('');
+  }
+}
+
+setMode('signin', false);
+
+if (langToggleBtn) {
+  langToggleBtn.addEventListener('click', () => {
+    const nextLocale = i18n.getLocale() === 'es' ? 'en' : 'es';
+    i18n.setLocale(nextLocale, { persist: true });
+    contrast.syncLabels();
+    setMode(mode, false);
+    if (lastBannerState) {
+      setTranslatedBanner(lastBannerState.key, lastBannerState.kind, lastBannerState.vars);
+    }
+    if (announcerEl) {
+      announcerEl.textContent = i18n.t('lang.switchedAnnouncement');
+    }
+  });
 }
 
 function clearSecret() {
@@ -112,7 +150,6 @@ function showSecret(jid, xmppPassword) {
 function loadTurnstileIfConfigured() {
   const siteKey = typeof cfg.turnstileSiteKey === 'string' ? cfg.turnstileSiteKey.trim() : '';
   if (!siteKey) return;
-
   const script = document.createElement('script');
   script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   script.async = true;
@@ -125,6 +162,7 @@ function loadTurnstileIfConfigured() {
       turnstileWidgets[key] = window.turnstile.render(container, {
         sitekey: siteKey,
         theme: 'dark',
+        language: i18n.getLocale(),
         callback: (token) => {
           turnstileTokens[key] = token;
         },
@@ -150,17 +188,17 @@ function hasFirebaseConfig(fb) {
 
 function friendlyAuthError(err) {
   const code = err?.code || '';
-  if (code === 'auth/email-already-in-use') return 'An account with that email already exists.';
+  if (code === 'auth/email-already-in-use') return i18n.t('account.errEmailInUse');
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-    return 'Invalid email or password.';
+    return i18n.t('account.errInvalidCredential');
   }
-  if (code === 'auth/weak-password') return 'Password must be at least 6 characters (8+ recommended).';
-  if (code === 'auth/popup-closed-by-user') return 'Google sign-in popup was closed.';
-  if (code === 'auth/user-disabled') return 'This account has been disabled.';
-  return err instanceof Error ? err.message : 'Request failed.';
+  if (code === 'auth/weak-password') return i18n.t('account.errWeakPassword');
+  if (code === 'auth/popup-closed-by-user') return i18n.t('account.errPopupClosed');
+  if (code === 'auth/user-disabled') return i18n.t('account.errUserDisabled');
+  return err instanceof Error ? err.message : i18n.t('account.errGeneric');
 }
 
-async function callBridge(bridgeUrl, path, { idToken, body = {} } = {}) {
+async function callBridge(bridgeUrl, path, { idToken, body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (idToken) {
     headers.Authorization = `Bearer ${idToken}`;
@@ -177,7 +215,7 @@ async function callBridge(bridgeUrl, path, { idToken, body = {} } = {}) {
     data = {};
   }
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status}).`);
+    throw new Error(data.error || i18n.t('account.errHttpStatus', { status: res.status }));
   }
   return data;
 }
@@ -189,7 +227,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
   try {
     bridgeUrl = resolveAuthBridgeUrl(cfg, window.location);
   } catch (err) {
-    setBanner(err instanceof Error ? err.message : 'Invalid authBridgeUrl.', 'error');
+    setBanner(err instanceof Error ? err.message : i18n.t('account.errAuthBridge'), 'error');
     throw err;
   }
 
@@ -238,7 +276,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
         clearSecret();
       }
     } catch {
-      setBanner('Could not load your account record from Firestore.', 'error');
+      setTranslatedBanner('account.errFirestore', 'error');
     }
   }
 
@@ -255,7 +293,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
     const email = emailInput.value.trim();
     const password = passwordInput.value;
     if (!email || password.length < 6) {
-      setBanner('Enter a valid email and password.', 'error');
+      setTranslatedBanner('account.errInvalidCredentialsInput', 'error');
       return;
     }
     authSubmitBtn.disabled = true;
@@ -267,15 +305,14 @@ if (!hasFirebaseConfig(cfg.firebase)) {
           try {
             const idToken = await cred.user.getIdToken(true);
             await callBridge(bridgeUrl, '/send-verification', { idToken });
-            setBanner('Account created. Verification email sent via Resend.', 'ok');
+            setTranslatedBanner('account.msgCreatedVerifySent', 'ok');
           } catch (mailErr) {
-            setBanner(
-              `Account created, but sending the email failed: ${friendlyAuthError(mailErr)}`,
-              'error'
-            );
+            setTranslatedBanner('account.msgCreatedEmailFailed', 'error', {
+              reason: friendlyAuthError(mailErr),
+            });
           }
         } else {
-          setBanner('Account created. Complete the challenge below to send your verification email.', 'ok');
+          setTranslatedBanner('account.msgCreatedTurnstile', 'ok');
         }
       } else {
         await signInWithEmailAndPassword(auth, email, password);
@@ -305,14 +342,18 @@ if (!hasFirebaseConfig(cfg.firebase)) {
     setBanner('');
     const email = resetEmailInput.value.trim();
     if (!email) {
-      setBanner('Enter the email address for your web account.', 'error');
+      setTranslatedBanner('account.errEnterResetEmail', 'error');
       return;
     }
     try {
       const data = await callBridge(bridgeUrl, '/send-reset', {
         body: { email, turnstileToken: turnstileTokens.reset },
       });
-      setBanner(data.message || 'If an account exists, a reset link has been sent.', 'ok');
+      if (data.message && i18n.getLocale() === 'en') {
+        setBanner(data.message, 'ok');
+      } else {
+        setTranslatedBanner('account.msgResetSent', 'ok');
+      }
     } catch (err) {
       setBanner(friendlyAuthError(err), 'error');
     } finally {
@@ -341,8 +382,10 @@ if (!hasFirebaseConfig(cfg.firebase)) {
         await reload(user);
         await user.getIdToken(true);
         await renderUserState(auth.currentUser);
+      } else if (data.message && i18n.getLocale() === 'en') {
+        setBanner(data.message, 'ok');
       } else {
-        setBanner(data.message || 'Verification email sent.', 'ok');
+        setTranslatedBanner('account.msgVerifySent', 'ok');
       }
     } catch (err) {
       setBanner(friendlyAuthError(err), 'error');
@@ -361,7 +404,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
       await reload(user);
       await user.getIdToken(true);
       if (!auth.currentUser?.emailVerified) {
-        setBanner('Email is not verified yet. Check your inbox and spam folder.', 'error');
+        setTranslatedBanner('account.msgNotVerifiedYet', 'error');
       }
       await renderUserState(auth.currentUser);
     } catch (err) {
@@ -385,7 +428,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
         body: { handle },
       });
       showSecret(data.jid, data.xmppPassword);
-      setBanner('Handle claimed! Save your one-time XMPP app-password below.', 'ok');
+      setTranslatedBanner('account.msgHandleClaimed', 'ok');
       await renderUserState(user);
     } catch (err) {
       setBanner(friendlyAuthError(err), 'error');
@@ -403,7 +446,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
       const idToken = await user.getIdToken(true);
       const data = await callBridge(bridgeUrl, '/rotate-password', { idToken });
       showSecret(data.jid, data.xmppPassword);
-      setBanner('New XMPP app-password generated. Other devices have been signed out.', 'ok');
+      setTranslatedBanner('account.msgPasswordRotated', 'ok');
     } catch (err) {
       setBanner(friendlyAuthError(err), 'error');
     } finally {
@@ -417,10 +460,10 @@ if (!hasFirebaseConfig(cfg.firebase)) {
       if (!target?.value) return;
       try {
         await navigator.clipboard.writeText(target.value);
-        setBanner('Copied to clipboard.', 'ok');
+        setTranslatedBanner('account.msgCopied', 'ok');
       } catch {
         target.select();
-        setBanner('Select and copy the highlighted field.', 'ok');
+        setTranslatedBanner('account.msgCopyFallback', 'ok');
       }
     });
   }
@@ -437,7 +480,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
         })
       );
     } catch {
-      setBanner('Copy your password above and sign in on the chat page.', 'error');
+      setTranslatedBanner('account.errHandoffFallback', 'error');
       return;
     }
     window.location.assign('../');
@@ -445,6 +488,6 @@ if (!hasFirebaseConfig(cfg.firebase)) {
 
   clearSecretBtn.addEventListener('click', () => {
     clearSecret();
-    setBanner('Cleared from screen.', 'ok');
+    setTranslatedBanner('account.msgCleared', 'ok');
   });
 }
