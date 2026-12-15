@@ -24,7 +24,7 @@ export const MESSAGES = {
     'lang.switchText': 'EN',
     'lang.switchLabel': 'Cambiar idioma a ingl\u00e9s',
     'lang.switchedAnnouncement': 'Idioma cambiado a espa\u00f1ol.',
-    'nav.account': 'Cuenta / Registrarse',
+    'nav.account': 'Iniciar sesión',
     'nav.accountLabel': 'Ir al portal de cuenta y registro XMPP',
     'noscript.heading': 'Se requiere JavaScript',
     'noscript.body': 'Activa JavaScript en tu navegador para conectarte al servidor XMPP con Converse.js.',
@@ -138,7 +138,7 @@ export const MESSAGES = {
     'lang.switchText': 'ES',
     'lang.switchLabel': 'Switch language to Spanish',
     'lang.switchedAnnouncement': 'Language switched to English.',
-    'nav.account': 'Account / Sign up',
+    'nav.account': 'Log in',
     'nav.accountLabel': 'Open XMPP account and registration portal',
     'noscript.heading': 'JavaScript required',
     'noscript.body': 'Enable JavaScript in your browser to connect to the XMPP server with Converse.js.',
@@ -246,7 +246,8 @@ export const INDEX_BINDINGS = [
   { selector: '.cat-tagline', text: 'cat.tagline' },
   { selector: '.top-actions', attrs: { 'aria-label': 'a11y.controlsLabel' } },
   { selector: '#langToggleBtn', text: 'lang.switchText', attrs: { 'aria-label': 'lang.switchLabel' } },
-  { selector: '#accountLink', text: 'nav.account', attrs: { 'aria-label': 'nav.accountLabel' } },
+  { selector: '#accountLink [data-control-label="account"]', text: 'nav.account' },
+  { selector: '#accountLink', attrs: { 'aria-label': 'nav.accountLabel' } },
 ];
 
 export const ACCOUNT_BINDINGS = [
@@ -559,7 +560,6 @@ export function initContrastToggle(win = window, doc = document, { button, annou
     }
     if (button) {
       button.setAttribute('aria-pressed', String(isHigh));
-      button.textContent = t(isHigh ? 'a11y.contrastOn' : 'a11y.contrastOff');
       button.setAttribute('aria-label', t(isHigh ? 'a11y.contrastLabelOn' : 'a11y.contrastLabelOff'));
     }
     if (announce && announcer) {

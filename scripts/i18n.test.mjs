@@ -69,8 +69,8 @@ test('locale preference resolution honors query param, storage, browser language
   assert.equal(normalizeLocale('es-419'), 'es');
   assert.equal(normalizeLocale('pt-BR'), null);
   assert.equal(interpolate('Error ({status})', { status: 429 }), 'Error (429)');
-  assert.equal(translate('nav.account', 'es'), 'Cuenta / Registrarse');
-  assert.equal(translate('nav.account', 'en'), 'Account / Sign up');
+  assert.equal(translate('nav.account', 'es'), 'Iniciar sesión');
+  assert.equal(translate('nav.account', 'en'), 'Log in');
 });
 
 test('contrast preference resolution supports persisted choice and prefers-contrast fallback', () => {
