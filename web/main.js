@@ -1,10 +1,26 @@
 import { buildConverseOptions, consumeOneTimeHandoff } from './bootstrap.js';
+import {
+  INDEX_BINDINGS,
+  initContrastToggle,
+  initI18n,
+  localizeConverseNavbar,
+} from './i18n.js';
 
 const noticeEl = document.getElementById('setupNotice');
 const titleEl = document.getElementById('noticeTitle');
 const messageEl = document.getElementById('noticeMessage');
 const commandEl = document.getElementById('noticeCommand');
 const accountLinkEl = document.getElementById('accountLink');
+const langToggleBtnEl = document.getElementById('langToggleBtn');
+const contrastToggleBtnEl = document.getElementById('contrastToggleBtn');
+const announcerEl = document.getElementById('a11yAnnouncer');
+
+const i18n = initI18n(window, document, { bindings: INDEX_BINDINGS });
+const contrast = initContrastToggle(window, document, {
+  button: contrastToggleBtnEl,
+  announcer: announcerEl,
+  translate: i18n.t,
+});
 
 function showNotice(title, message, commandText = '') {
   if (!noticeEl) return;
@@ -17,6 +33,31 @@ function showNotice(title, message, commandText = '') {
     commandEl.hidden = true;
   }
   noticeEl.hidden = false;
+}
+
+if (langToggleBtnEl) {
+  langToggleBtnEl.addEventListener('click', () => {
+    const nextLocale = i18n.getLocale() === 'es' ? 'en' : 'es';
+    i18n.setLocale(nextLocale, { persist: true });
+    contrast.syncLabels();
+    localizeConverseNavbar(document, nextLocale);
+    if (announcerEl) {
+      announcerEl.textContent = i18n.t('lang.switchedAnnouncement');
+    }
+    // Reload so Converse.js initializes cleanly in the newly chosen locale bundle.
+    window.location.reload();
+  });
+}
+
+function observeConverseNavbar() {
+  const apply = () => localizeConverseNavbar(document, i18n.getLocale());
+  apply();
+  if (typeof MutationObserver !== 'function') return;
+  const target = document.querySelector('converse-root') || document.body;
+  const observer = new MutationObserver(() => {
+    apply();
+  });
+  observer.observe(target, { childList: true, subtree: true });
 }
 
 // Converse.js 14 is an ES module, so it is loaded with <script type="module">.
@@ -43,10 +84,12 @@ function converseBundleReady(timeoutMs = 15000) {
 }
 
 async function start() {
+  observeConverseNavbar();
+
   if (!(await converseBundleReady())) {
     showNotice(
-      'Converse.js bundle not installed',
-      'Run the pinned release fetcher on your host (or CI step for GitHub Pages) to download and verify Converse.js into web/vendor/converse/, then reload this page.',
+      i18n.t('err.bundleMissingTitle'),
+      i18n.t('err.bundleMissingBody'),
       './scripts/fetch-converse.sh'
     );
     return;
@@ -55,11 +98,13 @@ async function start() {
   const handoff = consumeOneTimeHandoff(window.sessionStorage);
   let options;
   try {
-    options = buildConverseOptions(window.XMPP_CONFIG, window.location, handoff);
+    options = buildConverseOptions(window.XMPP_CONFIG, window.location, handoff, {
+      locale: i18n.getLocale(),
+    });
   } catch (err) {
     showNotice(
-      'Invalid client configuration',
-      err instanceof Error ? err.message : 'Check web/config.js and reload.'
+      i18n.t('err.configInvalidTitle'),
+      err instanceof Error ? err.message : i18n.t('err.configInvalidFallback')
     );
     return;
   }
@@ -75,13 +120,14 @@ async function start() {
 
   try {
     await window.converse.initialize(options);
+    localizeConverseNavbar(document, i18n.getLocale());
     if (noticeEl) {
       noticeEl.hidden = true;
     }
   } catch (err) {
     showNotice(
-      'Failed to start Converse.js',
-      err instanceof Error ? err.message : 'Unexpected initialization error.'
+      i18n.t('err.startFailedTitle'),
+      err instanceof Error ? err.message : i18n.t('err.startFailedFallback')
     );
   }
 }
