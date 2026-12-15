@@ -9,8 +9,12 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body class="converse-fullscreen">
+  <!-- a new cat in town -->
+  <header class="cat-header" aria-label="a new cat in town">
+    <span class="cat-pfp" aria-hidden="true"></span>
+    <span class="cat-tagline">a new cat in town</span>
+  </header>
   <a id="accountLink" class="account-link" href="./account/">Account / Sign up</a>
-
   <noscript>
     <main class="setup-shell" role="main">
       <section class="setup-card">
@@ -19,7 +23,6 @@
       </section>
     </main>
   </noscript>
-
   <main id="setupNotice" class="setup-shell" role="alert" hidden>
     <section class="setup-card">
       <h1 id="noticeTitle"></h1>
@@ -27,7 +30,6 @@
       <pre id="noticeCommand" hidden></pre>
     </section>
   </main>
-
   <script src="./config.js"></script>
   <!-- Converse.js 14 ships as an ES module only ("type": "module" in its package.json).
        Loading it with a classic <script> tag throws "Cannot use 'import.meta' outside a
