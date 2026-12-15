@@ -1,0 +1,41 @@
+# Mandatory accessibility gate.
+#
+# Scans every user-facing page (/ and /account/, Spanish default + English +
+# high-contrast mode) with axe-core in headless Chromium and fails on any WCAG violation.
+#
+# Local run:
+#   ./scripts/fetch-converse.sh
+#   npm install --no-save puppeteer-core axe-core
+#   node scripts/a11y-check.mjs
+
+name: accessibility
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  axe:
+    name: axe-core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Fetch pinned Converse.js bundle
+        run: ./scripts/fetch-converse.sh
+      - name: Install axe-core + puppeteer-core
+        run: npm install --no-save puppeteer-core axe-core
+      - name: Run axe-core
+        run: node scripts/a11y-check.mjs

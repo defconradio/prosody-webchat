@@ -89,6 +89,7 @@ test('buildConverseOptions produces secure fullscreen defaults and accepts optio
   assert.equal(opts.allow_registration, false);
   assert.equal(opts.auto_login, false);
   assert.equal(opts.theme, 'classic');
+  assert.equal(opts.i18n, 'es');
 
   const withHandoff = buildConverseOptions({}, loc, {
     jid: 'alice@chat.example.com',
@@ -147,4 +148,11 @@ test('the client waits for the Converse.js global instead of assuming a load ord
   const src = readFileSync(new URL('../web/main.js', import.meta.url), 'utf8');
   assert.match(src, /converseBundleReady/);
   assert.match(src, /await converseBundleReady\(\)/);
+});
+
+test('buildConverseOptions respects validated runtime locale and defaults to Spanish', () => {
+  const loc = { protocol: 'https:', host: 'chat.example.com', hostname: 'chat.example.com' };
+  assert.equal(buildConverseOptions({}, loc).i18n, 'es');
+  assert.equal(buildConverseOptions({}, loc, null, { locale: 'en-US' }).i18n, 'en');
+  assert.equal(buildConverseOptions({}, loc, null, { locale: 'fr' }).i18n, 'es');
 });
