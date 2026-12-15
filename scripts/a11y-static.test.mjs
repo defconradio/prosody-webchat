@@ -57,6 +57,13 @@ test('HTML entrypoints have valid Spanish default language, single h1, skip link
 test('the Converse navbar is hidden and stylesheets enforce focus, reduced motion, and high contrast', () => {
   const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   assert.match(indexHtml, /<!--\s*a new cat in town\s*-->/);
+  assert.match(
+    indexHtml,
+    /<header\b[\s\S]*?<footer\b/i,
+    'web/index.html must place the cat banner in the footer after the main content'
+  );
+  const header = indexHtml.match(/<header\b[\s\S]*?<\/header>/i)?.[0] ?? '';
+  assert.doesNotMatch(header, /cat-banner|cat-pfp|cat-tagline/i, 'the cat banner must not remain in the site header');
 
   const cssFiles = [
     { name: 'web/style.css', url: new URL('../web/style.css', import.meta.url) },

@@ -242,7 +242,7 @@ export const INDEX_BINDINGS = [
   { selector: 'meta[name="description"]', attrs: { content: 'meta.indexDescription' } },
   { selector: '.skip-link', text: 'skip.main' },
   { selector: '#mainHeading', text: 'chat.heading' },
-  { selector: '.cat-header', attrs: { 'aria-label': 'cat.headerLabel' } },
+  { selector: '.cat-banner', attrs: { 'aria-label': 'cat.headerLabel' } },
   { selector: '.cat-tagline', text: 'cat.tagline' },
   { selector: '.top-actions', attrs: { 'aria-label': 'a11y.controlsLabel' } },
   { selector: '#langToggleBtn', text: 'lang.switchText', attrs: { 'aria-label': 'lang.switchLabel' } },
