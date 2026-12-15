@@ -26,11 +26,6 @@ export const MESSAGES = {
     'lang.switchedAnnouncement': 'Idioma cambiado a espa\u00f1ol.',
     'nav.account': 'Cuenta / Registrarse',
     'nav.accountLabel': 'Ir al portal de cuenta y registro XMPP',
-    'nav.converseLabel': 'Informaci\u00f3n y enlaces de Converse',
-    'nav.about': 'Acerca de',
-    'nav.github': 'GitHub',
-    'nav.documentation': 'Documentaci\u00f3n',
-    'nav.contact': 'Contacto',
     'noscript.heading': 'Se requiere JavaScript',
     'noscript.body': 'Activa JavaScript en tu navegador para conectarte al servidor XMPP con Converse.js.',
     'notice.defaultHeading': 'Estado del cliente XMPP',
@@ -145,11 +140,6 @@ export const MESSAGES = {
     'lang.switchedAnnouncement': 'Language switched to English.',
     'nav.account': 'Account / Sign up',
     'nav.accountLabel': 'Open XMPP account and registration portal',
-    'nav.converseLabel': 'Converse information and links',
-    'nav.about': 'About',
-    'nav.github': 'GitHub',
-    'nav.documentation': 'Documentation',
-    'nav.contact': 'Contact',
     'noscript.heading': 'JavaScript required',
     'noscript.body': 'Enable JavaScript in your browser to connect to the XMPP server with Converse.js.',
     'notice.defaultHeading': 'XMPP client status',
@@ -433,40 +423,6 @@ export function applyBindings(doc, bindings, locale, warnMissing) {
       }
     }
   }
-}
-
-const CONVERSE_NAV_KEYS = new Map([
-  ['about', 'nav.about'],
-  ['acerca de', 'nav.about'],
-  ['github', 'nav.github'],
-  ['documentation', 'nav.documentation'],
-  ['documentación', 'nav.documentation'],
-  ['contact', 'nav.contact'],
-  ['contacto', 'nav.contact'],
-]);
-
-export function localizeConverseNavbar(doc, locale = DEFAULT_LOCALE) {
-  const navbar = doc?.querySelector?.('converse-controlbox-navbar');
-  if (!navbar) return false;
-  const nav = navbar.querySelector('nav');
-  if (nav) {
-    const label = translate('nav.converseLabel', locale);
-    if (nav.getAttribute('aria-label') !== label) {
-      nav.setAttribute('aria-label', label);
-    }
-  }
-  const links = navbar.querySelectorAll('a.nav-link');
-  for (const link of links) {
-    const raw = (link.dataset.i18nNavKey || link.textContent || '').trim().toLowerCase();
-    const key = CONVERSE_NAV_KEYS.get(raw) || link.dataset.i18nNavKey;
-    if (!key) continue;
-    link.dataset.i18nNavKey = key;
-    const translated = translate(key, locale);
-    if (link.textContent.trim() !== translated) {
-      link.textContent = translated;
-    }
-  }
-  return true;
 }
 
 export function initI18n(win = window, doc = document, options = {}) {

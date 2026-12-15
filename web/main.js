@@ -3,7 +3,6 @@ import {
   INDEX_BINDINGS,
   initContrastToggle,
   initI18n,
-  localizeConverseNavbar,
 } from './i18n.js';
 
 const noticeEl = document.getElementById('setupNotice');
@@ -40,24 +39,12 @@ if (langToggleBtnEl) {
     const nextLocale = i18n.getLocale() === 'es' ? 'en' : 'es';
     i18n.setLocale(nextLocale, { persist: true });
     contrast.syncLabels();
-    localizeConverseNavbar(document, nextLocale);
     if (announcerEl) {
       announcerEl.textContent = i18n.t('lang.switchedAnnouncement');
     }
     // Reload so Converse.js initializes cleanly in the newly chosen locale bundle.
     window.location.reload();
   });
-}
-
-function observeConverseNavbar() {
-  const apply = () => localizeConverseNavbar(document, i18n.getLocale());
-  apply();
-  if (typeof MutationObserver !== 'function') return;
-  const target = document.querySelector('converse-root') || document.body;
-  const observer = new MutationObserver(() => {
-    apply();
-  });
-  observer.observe(target, { childList: true, subtree: true });
 }
 
 // Converse.js 14 is an ES module, so it is loaded with <script type="module">.
@@ -84,8 +71,6 @@ function converseBundleReady(timeoutMs = 15000) {
 }
 
 async function start() {
-  observeConverseNavbar();
-
   if (!(await converseBundleReady())) {
     showNotice(
       i18n.t('err.bundleMissingTitle'),
@@ -120,7 +105,6 @@ async function start() {
 
   try {
     await window.converse.initialize(options);
-    localizeConverseNavbar(document, i18n.getLocale());
     if (noticeEl) {
       noticeEl.hidden = true;
     }

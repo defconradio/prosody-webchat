@@ -247,70 +247,11 @@ body {
   display: none;
 }
 
-/* Position Converse navbar links (About / Github / Documentation / Contact) cleanly
-   in the header directly below Account / Sign up so they never overlap top controls. */
+/* Our site header already owns the top-level navigation. Converse's own
+   About/GitHub/Documentation/Contact navbar is redundant and its fixed
+   positioning overlaps the responsive site header at wrapped widths. */
 .conversejs #controlbox converse-controlbox-navbar {
-  position: fixed;
-  top: 3.6rem;
-  right: 1rem;
-  z-index: 1055;
-  max-width: calc(100vw - 2rem);
-}
-
-.conversejs #controlbox converse-controlbox-navbar .navbar {
-  padding: 0.25rem 0.45rem;
-  margin: 0;
-  background-color: var(--bg-header);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-}
-
-.conversejs #controlbox converse-controlbox-navbar .container-fluid {
-  padding: 0;
-  justify-content: flex-end;
-}
-
-.conversejs #controlbox converse-controlbox-navbar .navbar-collapse {
-  display: flex !important;
-  flex-basis: auto !important;
-  visibility: visible !important;
-}
-
-.conversejs #controlbox converse-controlbox-navbar .navbar-nav {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.conversejs #controlbox converse-controlbox-navbar .nav-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 4px;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 140ms ease, background-color 140ms ease;
-}
-
-.conversejs #controlbox converse-controlbox-navbar .nav-link:hover {
-  color: var(--accent);
-  background-color: rgba(56, 189, 248, 0.12);
-}
-
-.conversejs #controlbox converse-controlbox-navbar .nav-link:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
-  color: var(--text-primary);
+  display: none !important;
 }
 
 /* Give Converse.js fullscreen panes generous top offset below the two-tier header
@@ -390,17 +331,6 @@ body {
     font-size: 0.78rem;
   }
 
-  .conversejs #controlbox converse-controlbox-navbar {
-    top: 6.35rem;
-    left: 0.75rem;
-    right: 0.75rem;
-    max-width: none;
-  }
-
-  .conversejs #controlbox converse-controlbox-navbar .navbar-nav {
-    justify-content: flex-end;
-  }
-
   .conversejs #controlbox.logged-out .box-flyout .controlbox-pane {
     padding-top: 9.75rem;
   }
@@ -412,8 +342,7 @@ body {
   }
 
   .header-control,
-  .account-link,
-  .conversejs #controlbox converse-controlbox-navbar .nav-link {
+  .account-link {
     transition: none;
   }
 }

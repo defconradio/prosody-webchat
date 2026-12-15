@@ -54,7 +54,7 @@ test('HTML entrypoints have valid Spanish default language, single h1, skip link
   }
 });
 
-test('header nav placement places Converse navbar below Account link and stylesheets enforce focus, reduced motion, and high contrast', () => {
+test('the Converse navbar is hidden and stylesheets enforce focus, reduced motion, and high contrast', () => {
   const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   assert.match(indexHtml, /<!--\s*a new cat in town\s*-->/);
 
@@ -71,7 +71,11 @@ test('header nav placement places Converse navbar below Account link and stylesh
   }
 
   const indexCss = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
-  assert.match(indexCss, /converse-controlbox-navbar/, 'web/style.css must position converse-controlbox-navbar in the header below Account / Sign up');
+  assert.match(
+    indexCss,
+    /\.conversejs #controlbox converse-controlbox-navbar\s*\{[^}]*display:\s*none\s*!important;/s,
+    'web/style.css must hide the redundant Converse navbar behind the site header'
+  );
 });
 
 test('web client JavaScript never writes raw innerHTML', () => {
