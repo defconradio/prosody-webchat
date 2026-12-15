@@ -5,10 +5,10 @@
   "type": "module",
   "description": "Static Converse.js web client and Account Portal for the Prosody XMPP stack.",
   "scripts": {
-    "test": "node --test scripts/converse-config.test.mjs scripts/session-state.test.mjs scripts/evaluation.test.mjs scripts/orchestration.test.mjs scripts/guardrails.test.mjs",
-    "test:client": "node --test scripts/converse-config.test.mjs",
+    "test": "node --test scripts/converse-config.test.mjs scripts/i18n.test.mjs scripts/a11y-static.test.mjs scripts/session-state.test.mjs scripts/evaluation.test.mjs scripts/orchestration.test.mjs scripts/guardrails.test.mjs",
+    "test:client": "node --test scripts/converse-config.test.mjs scripts/i18n.test.mjs scripts/a11y-static.test.mjs",
     "test:domains": "node --test scripts/session-state.test.mjs scripts/evaluation.test.mjs scripts/orchestration.test.mjs scripts/guardrails.test.mjs",
     "test:bridge": "npm --prefix auth-bridge test",
-    "lint": "node --check web/config.js && node --check web/bootstrap.js && node --check web/main.js && node --check web/account/account.js"
+    "lint": "node --check web/config.js && node --check web/i18n.js && node --check web/bootstrap.js && node --check web/main.js && node --check web/account/account.js && node --check scripts/a11y-check.mjs"
   }
 }

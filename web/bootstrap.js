@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, normalizeLocale } from './i18n.js';
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const DOMAIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 const BARE_JID_RE = /^[^\s@/"'&<>:]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
@@ -113,7 +115,7 @@ function optionalBareJid(value, label) {
   return cleaned;
 }
 
-export function buildConverseOptions(userConfig = {}, loc, handoff = null) {
+export function buildConverseOptions(userConfig = {}, loc, handoff = null, runtime = {}) {
   const cfg = userConfig && typeof userConfig === 'object' ? userConfig : {};
   const websocketUrl = cfg.defaultWsUrl
     ? validateWebSocketUrl(cfg.defaultWsUrl)
@@ -122,11 +124,14 @@ export function buildConverseOptions(userConfig = {}, loc, handoff = null) {
   const inferredHost = loc && loc.hostname && DOMAIN_RE.test(loc.hostname)
     ? loc.hostname.toLowerCase()
     : undefined;
+
   const defaultDomain = optionalDomain(cfg.defaultDomain, 'defaultDomain') || inferredHost;
   const mucDomain = optionalDomain(cfg.mucDomain, 'mucDomain');
   const defaultRoom = optionalBareJid(cfg.defaultRoom, 'defaultRoom');
+
   const rawTheme = typeof cfg.theme === 'string' ? cfg.theme.trim().toLowerCase() : 'classic';
   const theme = ALLOWED_THEMES.has(rawTheme) ? rawTheme : 'classic';
+  const locale = normalizeLocale(runtime?.locale) || normalizeLocale(cfg.defaultLocale) || DEFAULT_LOCALE;
 
   const options = {
     view_mode: 'fullscreen',
@@ -142,6 +147,7 @@ export function buildConverseOptions(userConfig = {}, loc, handoff = null) {
     message_archiving: 'always',
     enable_smacks: true,
     show_desktop_notifications: true,
+    i18n: locale,
     theme,
     dark_theme: 'dracula',
     loglevel: 'warn',
@@ -160,11 +166,9 @@ export function buildConverseOptions(userConfig = {}, loc, handoff = null) {
       options.locked_domain = defaultDomain;
     }
   }
-
   if (mucDomain) {
     options.muc_domain = mucDomain;
   }
-
   if (defaultRoom) {
     options.auto_join_rooms = [defaultRoom];
   }

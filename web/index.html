@@ -1,35 +1,69 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Self-hosted XMPP web chat powered by Prosody and Converse.js.">
-  <title>XMPP Chat</title>
+  <meta name="description" content="Chat web XMPP autohospedado con Prosody y Converse.js.">
+  <title>Chat XMPP</title>
+  <link rel="modulepreload" href="./i18n.js">
   <link rel="stylesheet" href="./vendor/converse/converse.min.css">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body class="converse-fullscreen">
+  <a class="skip-link" href="#mainContent">Saltar al contenido principal</a>
+  <div id="a11yAnnouncer" class="visually-hidden" role="status" aria-live="polite"></div>
+
   <!-- a new cat in town -->
-  <header class="cat-header" aria-label="a new cat in town">
-    <span class="cat-pfp" aria-hidden="true"></span>
-    <span class="cat-tagline">a new cat in town</span>
+  <header class="site-header" role="banner">
+    <div class="cat-header" aria-label="Un gato nuevo en la ciudad">
+      <span class="cat-pfp" aria-hidden="true"></span>
+      <span class="cat-tagline">Un gato nuevo en la ciudad</span>
+    </div>
+    <div class="top-actions" role="group" aria-label="Accesibilidad, idioma y cuenta">
+      <button
+        id="contrastToggleBtn"
+        type="button"
+        class="header-control"
+        aria-pressed="false"
+        aria-label="Activar modo de alto contraste para baja visión"
+      >Alto contraste</button>
+      <button
+        id="langToggleBtn"
+        type="button"
+        class="header-control lang-toggle"
+        aria-label="Cambiar idioma a inglés"
+      >EN</button>
+      <a
+        id="accountLink"
+        class="account-link"
+        href="./account/"
+        aria-label="Ir al portal de cuenta y registro XMPP"
+      >Cuenta / Registrarse</a>
+    </div>
   </header>
-  <a id="accountLink" class="account-link" href="./account/">Account / Sign up</a>
-  <noscript>
-    <main class="setup-shell" role="main">
-      <section class="setup-card">
-        <h1>JavaScript required</h1>
-        <p>Enable JavaScript in your browser to connect to the XMPP server with Converse.js.</p>
+
+  <main id="mainContent" class="app-main" tabindex="-1">
+    <h1 id="mainHeading" class="visually-hidden">Chat XMPP con Prosody y Converse.js</h1>
+    <converse-root></converse-root>
+
+    <noscript>
+      <section class="setup-shell" aria-label="Se requiere JavaScript">
+        <div class="setup-card">
+          <h2>Se requiere JavaScript</h2>
+          <p>Activa JavaScript en tu navegador para conectarte al servidor XMPP con Converse.js.</p>
+        </div>
       </section>
-    </main>
-  </noscript>
-  <main id="setupNotice" class="setup-shell" role="alert" hidden>
-    <section class="setup-card">
-      <h1 id="noticeTitle"></h1>
-      <p id="noticeMessage"></p>
-      <pre id="noticeCommand" hidden></pre>
+    </noscript>
+
+    <section id="setupNotice" class="setup-shell" role="alert" aria-labelledby="noticeTitle" hidden>
+      <div class="setup-card">
+        <h2 id="noticeTitle">Estado del cliente XMPP</h2>
+        <p id="noticeMessage"></p>
+        <pre id="noticeCommand" hidden></pre>
+      </div>
     </section>
   </main>
+
   <script src="./config.js"></script>
   <!-- Converse.js 14 ships as an ES module only ("type": "module" in its package.json).
        Loading it with a classic <script> tag throws "Cannot use 'import.meta' outside a
