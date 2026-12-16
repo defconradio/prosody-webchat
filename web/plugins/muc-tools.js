@@ -1,6 +1,3 @@
-import { debugEnabled, trace, traceWarn } from './muc-tools-debug.js';
-import { formFieldValue, formFields } from './muc-tools-form.js';
-
 const PLUGIN_NAME = 'xmpp-lat-muc-tools';
 
 converse.plugins.add(PLUGIN_NAME, {
@@ -20,15 +17,12 @@ converse.plugins.add(PLUGIN_NAME, {
     function mucDomain() {
       const configured = window.XMPP_CONFIG?.mucDomain || api.settings.get('muc_domain');
       if (configured) return configured;
-      // The plugin initializes before anyone logs in, so there may be no session
-      // yet. Callers must cope with an undefined domain instead of throwing.
-      const bareJid = _converse.session?.get?.('bare_jid');
-      if (!bareJid) return undefined;
+      const bareJid = _converse.session.get('bare_jid');
       return `conference.${Strophe.getDomainFromJid(bareJid)}`;
     }
 
     function roomModel(jid) {
-      return _converse.state?.chatboxes?.findWhere({ jid });
+      return _converse.state.chatboxes.findWhere({ jid });
     }
 
     function chatElement(jid) {
@@ -152,7 +146,6 @@ converse.plugins.add(PLUGIN_NAME, {
           </x>
         </message>`;
       api.send(message);
-      trace('voice request sent', { roomJid, formType: Strophe.NS.MUC_REQUEST });
       showMessage(text('Solicitud de voz enviada.', 'Voice request sent.'));
     }
 
@@ -161,19 +154,11 @@ converse.plugins.add(PLUGIN_NAME, {
       if (!jid || chat.get('type') !== 'chatroom') return;
       const role = chat.getOwnRole?.();
       const host = chatElement(jid)?.querySelector('.bottom-panel');
-      if (!host) {
-        traceWarn('visitor request button skipped: no .bottom-panel host', {
-          jid,
-          role,
-        });
-        return;
-      }
-      if (host.querySelector('.xmpp-lat-request-voice')) return;
+      if (!host || host.querySelector('.xmpp-lat-request-voice')) return;
 
       const existing = host.querySelector('.xmpp-lat-request-voice');
       if (role !== 'visitor') {
         existing?.remove();
-        trace('visitor request button removed (role is not visitor)', { jid, role });
         return;
       }
 
@@ -183,7 +168,6 @@ converse.plugins.add(PLUGIN_NAME, {
       setButtonLabel(button, 'Solicitar voz', 'Request voice');
       button.addEventListener('click', () => requestVoice(jid));
       host.prepend(button);
-      trace('visitor request button added', { jid, role });
     }
 
     function approveVoice(roomJid, jid, nick, bar) {
@@ -215,74 +199,28 @@ converse.plugins.add(PLUGIN_NAME, {
 
     function showVoiceRequest(stanza) {
       const form = stanza.getElementsByTagNameNS('jabber:x:data', 'x')[0];
-      const fieldValue = (name) => formFieldValue(form, name);
+      const fieldValue = (name) => {
+        const fields = form
+          ? Array.from(form.getElementsByTagNameNS('jabber:x:data', 'field'))
+          : [];
+        const field = fields.find((candidate) => candidate.getAttribute('var') === name);
+        return field?.getElementsByTagNameNS('jabber:x:data', 'value')[0]?.textContent;
+      };
       const formType = fieldValue('FORM_TYPE');
-      if (formType !== Strophe.NS.MUC_REQUEST) {
-        trace('voice-request ignored: not a muc#request form', {
-          formType,
-          from: stanza.getAttribute('from'),
-        });
-        return true;
-      }
+      if (formType !== Strophe.NS.MUC_REQUEST) return true;
 
       const roomJid = Strophe.getBareJidFromJid(stanza.getAttribute('from'));
       const room = roomModel(roomJid);
-      const ownRole = room?.getOwnRole?.();
-      const ownAffiliation = room?.getOwnAffiliation?.();
-      const ownOccupant = room?.getOwnOccupant?.();
-      trace('voice-request form received', {
-        roomJid,
-        ownRole,
-        ownAffiliation,
-        hasOwnOccupant: Boolean(ownOccupant),
-        ownOccupantId: ownOccupant?.get?.('occupant_id'),
-        ownOccupantJid: ownOccupant?.get?.('jid'),
-        ownOccupantRole: ownOccupant?.get?.('role'),
-        roomOccupantId: room?.get?.('occupant_id'),
-        sessionBareJid: _converse.session?.get?.('bare_jid'),
-        fields: formFields(form).map((field) => ({
-          var: field.getAttribute('var'),
-          value: formFieldValue(form, field.getAttribute('var')),
-          firstValueDescendant: field.getElementsByTagNameNS('jabber:x:data', 'value')[0]?.textContent,
-        })),
-      });
-
-      if (!room) {
-        traceWarn('voice-request dropped: no chatbox model for room', { roomJid });
-        return true;
-      }
-      if (ownRole !== 'moderator') {
-        traceWarn('voice-request dropped: own role is not moderator', { roomJid, ownRole });
-        return true;
-      }
+      if (!room || room.getOwnRole?.() !== 'moderator') return true;
       const jid = fieldValue('muc#jid');
       const nick = fieldValue('muc#roomnick')
         || Strophe.getResourceFromJid(jid);
-      if (!jid || !nick) {
-        traceWarn('voice-request dropped: missing muc#jid or muc#roomnick', { roomJid, jid, nick });
-        return true;
-      }
-      const requestedRole = fieldValue('muc#role');
-      if (requestedRole !== 'participant') {
-        traceWarn('voice-request dropped: muc#role is not participant', { roomJid, requestedRole });
-        return true;
-      }
+      if (!jid || !nick) return true;
+      if (fieldValue('muc#role') !== 'participant') return true;
 
       const key = `${roomJid}\u0000${jid}`;
-      const host = chatElement(roomJid);
-      const chat = host?.querySelector('.bottom-panel');
-      if (!chat) {
-        traceWarn('voice-request dropped: no .bottom-panel host element', {
-          roomJid,
-          foundElement: Boolean(host),
-          tagName: host?.tagName,
-        });
-        return true;
-      }
-      if (requests.has(key)) {
-        trace('voice-request dropped: already shown', { roomJid, jid });
-        return true;
-      }
+      const chat = chatElement(roomJid)?.querySelector('.bottom-panel');
+      if (!chat || requests.has(key)) return true;
       requests.set(key, true);
 
       const bar = document.createElement('div');
@@ -307,7 +245,6 @@ converse.plugins.add(PLUGIN_NAME, {
       actions.append(grant, dismiss);
       bar.append(label, actions);
       chat.prepend(bar);
-      trace('voice-request bar rendered', { roomJid, jid, nick });
       return true;
     }
 
@@ -319,19 +256,6 @@ converse.plugins.add(PLUGIN_NAME, {
         null,
         'message'
       );
-      trace('raw message handler registered', { bareJid: _converse.session?.get?.('bare_jid') });
-    });
-
-    api.listen.on('message', ({ stanza }) => {
-      if (!stanza) return;
-      const form = stanza.getElementsByTagNameNS('jabber:x:data', 'x')[0];
-      if (form) {
-        trace('message event carried a data form', {
-          from: stanza.getAttribute('from'),
-          type: stanza.getAttribute('type'),
-        });
-      }
-      showVoiceRequest(stanza);
     });
 
     api.listen.on('chatBoxViewInitialized', (view) => {
@@ -346,44 +270,10 @@ converse.plugins.add(PLUGIN_NAME, {
 
     const observer = new MutationObserver(() => {
       addDirectoryControl();
-      // The chatbox collection is not available until the session is initialized;
-      // this observer fires for early DOM mutations too.
-      const chatboxes = _converse.state?.chatboxes?.models;
-      if (!chatboxes) return;
-      for (const chat of chatboxes.filter((model) => model.get('type') === 'chatroom')) {
+      for (const chat of _converse.state.chatboxes.models.filter((model) => model.get('type') === 'chatroom')) {
         addVisitorRequestButton(chat);
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-
-    trace('plugin initialized', () => ({
-      bareJid: _converse.session?.get?.('bare_jid'),
-      mucDomain: mucDomain(),
-    }));
-
-    // Debug-only handle for automated diagnostics. It is only attached when the
-    // `muc_tools_debug` query parameter is present, so it is not part of the
-    // normal page surface.
-    if (debugEnabled()) {
-      window.__mucToolsDebug = {
-        openRoom: (jid) => api.rooms.open(jid, { bring_to_foreground: true }, true),
-        roomState: () => Array.from(document.querySelectorAll('converse-muc')).map((el) => {
-          const m = el.model;
-          return {
-            jid: m?.get?.('jid'),
-            type: m?.get?.('type'),
-            ownRole: m?.getOwnRole?.(),
-            ownAffiliation: m?.getOwnAffiliation?.(),
-            hasOwnOccupant: Boolean(m?.getOwnOccupant?.()),
-            ownOccupantId: m?.getOwnOccupant?.()?.get?.('occupant_id'),
-            ownOccupantJid: m?.getOwnOccupant?.()?.get?.('jid'),
-            ownOccupantRole: m?.getOwnOccupant?.()?.get?.('role'),
-            roomOccupantId: m?.get?.('occupant_id'),
-            bottomPanel: Boolean(el.querySelector('.bottom-panel')),
-            voiceBars: el.querySelectorAll('.xmpp-lat-voice-request').length,
-          };
-        }),
-      };
-    }
   },
 });
