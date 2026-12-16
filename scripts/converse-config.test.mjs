@@ -160,6 +160,7 @@ test('MUC tools use local discovery and XEP-0045 voice request forms', () => {
   assert.doesNotMatch(plugin, /search\.jabber\.network/);
   assert.match(plugin, /http:\/\/jabber\.org\/protocol\/muc#request/);
   assert.match(plugin, /muc#request_allow/);
+  assert.match(plugin, /api\.listen\.on\('message'/);
 });
 
 test('the client waits for the Converse.js global instead of assuming a load order', () => {
