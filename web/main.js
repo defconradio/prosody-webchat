@@ -16,8 +16,6 @@ const announcerEl = document.getElementById('a11yAnnouncer');
 const welcomeBannerEl = document.getElementById('welcomeBanner');
 const dismissWelcomeBtnEl = document.getElementById('dismissWelcomeBtn');
 
-const WELCOME_STORAGE_KEY = 'prosody-webchat-welcome-dismissed';
-
 const i18n = initI18n(window, document, { bindings: INDEX_BINDINGS });
 const contrast = initContrastToggle(window, document, {
   button: contrastToggleBtnEl,
@@ -51,22 +49,9 @@ if (langToggleBtnEl) {
   });
 }
 
-try {
-  if (welcomeBannerEl && window.sessionStorage.getItem(WELCOME_STORAGE_KEY) === '1') {
-    welcomeBannerEl.hidden = true;
-  }
-} catch {
-  // Session storage can be blocked in hardened browsers; the banner remains usable.
-}
-
 if (welcomeBannerEl && dismissWelcomeBtnEl) {
   dismissWelcomeBtnEl.addEventListener('click', () => {
     welcomeBannerEl.hidden = true;
-    try {
-      window.sessionStorage.setItem(WELCOME_STORAGE_KEY, '1');
-    } catch {
-      // The dismissal still applies for the current page.
-    }
   });
 }
 
