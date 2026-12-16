@@ -88,6 +88,7 @@ test('buildConverseOptions produces secure embedded defaults and accepts optiona
   assert.equal(opts.websocket_url, 'wss://chat.example.com/xmpp-websocket');
   assert.equal(opts.allow_registration, false);
   assert.equal(opts.auto_login, false);
+  assert.equal(opts.omemo_default, true);
   assert.equal(opts.theme, 'classic');
   assert.equal(opts.i18n, 'es');
 
