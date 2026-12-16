@@ -661,9 +661,37 @@ body.converse-authenticated .app-main > converse-root {
     padding-top: 6.75rem;
   }
 
+  body:not(.converse-authenticated) .app-main {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
   .app-main > converse-root {
     min-height: calc(100vh - 10rem);
     height: calc(100vh - 10rem);
+  }
+
+  body:not(.converse-authenticated) .app-main > converse-root {
+    height: auto !important;
+    min-height: calc(100svh - 11.25rem);
+  }
+
+  body:not(.converse-authenticated) converse-chats,
+  body:not(.converse-authenticated) #controlbox.logged-out {
+    height: auto !important;
+    min-height: calc(100svh - 11.25rem);
+  }
+
+  body:not(.converse-authenticated) #controlbox.logged-out .box-flyout {
+    position: relative !important;
+    inset: auto !important;
+    height: auto !important;
+    min-height: calc(100svh - 11.25rem);
+    overflow: visible !important;
+  }
+
+  body:not(.converse-authenticated) #controlbox.logged-out .box-flyout .controlbox-pane {
+    height: auto;
+    overflow: visible;
   }
 
   body.converse-authenticated .app-main > converse-root {
