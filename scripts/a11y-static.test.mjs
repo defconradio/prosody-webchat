@@ -101,7 +101,7 @@ test('the Converse navbar is hidden and stylesheets enforce focus, reduced motio
   );
 });
 
-test('authenticated mobile chat clears the fixed header and gives the active chat a viewport height', () => {
+test('authenticated mobile chat keeps the list reachable and fills the viewport', () => {
   const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
   assert.match(
     css,
@@ -115,8 +115,18 @@ test('authenticated mobile chat clears the fixed header and gives the active cha
   );
   assert.match(
     css,
+    /body\.converse-authenticated \.welcome-banner\s*\{\s*display:\s*none;/,
+    'the welcome overlay must not block authenticated mobile chat controls'
+  );
+  assert.match(
+    css,
     /\.conversejs converse-chats\.converse-embedded > \.chatbox:not\(#controlbox\)\s*\{[^}]*top:\s*0 !important;[^}]*bottom:\s*0 !important;[^}]*height:\s*100% !important;/s,
     'active mobile chatbox must have a nonzero height'
+  );
+  assert.match(
+    css,
+    /\.conversejs converse-chats\.converse-embedded \.chatbox \.chat-head converse-controlbox-navback\s*\{[^}]*display:\s*flex !important;/s,
+    'mobile chat must expose Converse’s back-to-list control'
   );
 });
 

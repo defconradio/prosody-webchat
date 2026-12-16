@@ -136,6 +136,10 @@ body.converse-authenticated .app-main > converse-root {
 }
 
 @media (max-width: 767.98px) {
+  body.converse-authenticated .welcome-banner {
+    display: none;
+  }
+
   .conversejs converse-chats.converse-embedded #controlbox,
   .conversejs converse-chats.converse-embedded #controlbox .box-flyout {
     width: 100% !important;
@@ -160,6 +164,12 @@ body.converse-authenticated .app-main > converse-root {
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
+  }
+
+  .conversejs converse-chats.converse-embedded .chatbox .chat-head converse-controlbox-navback {
+    display: flex !important;
+    margin: auto 0;
+    margin-inline-end: 1em;
   }
 }
 
