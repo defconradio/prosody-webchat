@@ -120,6 +120,24 @@ body.converse-authenticated .app-main > converse-root {
   height: calc(100vh - 4rem);
 }
 
+@media (min-width: 768px) {
+  .conversejs converse-chats.converse-embedded #controlbox .box-flyout {
+    left: 0;
+    width: 20rem !important;
+    min-width: 20rem !important;
+    max-width: 20rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .conversejs converse-chats.converse-embedded #controlbox,
+  .conversejs converse-chats.converse-embedded #controlbox .box-flyout {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+}
+
 .skip-link {
   position: fixed;
   top: -4rem;
@@ -507,9 +525,9 @@ body.converse-authenticated .app-main > converse-root {
 
 .conversejs #controlbox converse-brand-logo converse-logo {
   display: block;
-  width: 13rem;
+  width: 16rem;
   max-width: 100%;
-  height: 11.5rem;
+  height: 14.25rem;
   margin: 0 auto;
   background: url("./latam.svg") center / contain no-repeat;
 }
@@ -632,8 +650,8 @@ body.converse-authenticated .app-main > converse-root {
   }
 
   .conversejs #controlbox converse-brand-logo converse-logo {
-    width: 10.5rem;
-    height: 9.25rem;
+    width: 12.5rem;
+    height: 11.1rem;
   }
 }
 
