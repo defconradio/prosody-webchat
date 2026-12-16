@@ -89,6 +89,19 @@ body {
   border: 0;
 }
 
+.app-main {
+  min-height: 100vh;
+  width: 100%;
+  padding: 4rem 0 3.5rem;
+  box-sizing: border-box;
+}
+
+.app-main > converse-root {
+  display: block;
+  min-height: calc(100vh - 7.5rem);
+  height: calc(100vh - 7.5rem);
+}
+
 .skip-link {
   position: fixed;
   top: -4rem;
@@ -108,11 +121,6 @@ body {
   top: 0.75rem;
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.app-main {
-  min-height: 100%;
-  width: 100%;
 }
 
 .app-main:focus {
@@ -237,14 +245,14 @@ body {
 
 .welcome-banner {
   position: fixed;
-  top: clamp(4.25rem, 10vh, 6.5rem);
+  top: clamp(4.75rem, 10vh, 6.5rem);
   left: 50%;
   z-index: 1045;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 13rem;
   gap: 1.5rem;
   width: min(58rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 11rem);
+  max-height: calc(100vh - 10rem);
   padding: 1.5rem 3.25rem 1.5rem 1.5rem;
   overflow: auto;
   transform: translateX(-50%);
@@ -419,10 +427,9 @@ body {
 /* Give Converse.js fullscreen panes generous top offset below the two-tier header
    and refine the login presentation. */
 .conversejs #controlbox.logged-out .box-flyout .controlbox-pane {
-  padding-top: 6.75rem;
+  padding-top: 1rem;
   padding-left: 1rem;
   padding-right: 1rem;
-  padding-bottom: 4.5rem;
 }
 
 .conversejs #controlbox.logged-out converse-login-form,
@@ -432,6 +439,29 @@ body {
   border-radius: 10px;
   box-shadow: var(--shadow-card);
   padding: 1.5rem;
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+.conversejs #controlbox.logged-out {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+.conversejs #controlbox .brand-heading,
+.conversejs #controlbox .subdued {
+  opacity: 1 !important;
+}
+
+.conversejs #controlbox.logged-out converse-login-form .form-label,
+.conversejs #controlbox.logged-out converse-registration-form .form-label {
+  color: #f8f8f2 !important;
+  transition: none !important;
+}
+
+.conversejs #controlbox converse-brand-logo .subdued {
+  color: #f8f8f2 !important;
+  transition: none !important;
 }
 
 .conversejs #controlbox.logged-out .box-flyout {
@@ -470,6 +500,15 @@ body {
   color: #ffffff;
 }
 
+:root[data-contrast="high"] .conversejs #controlbox.logged-out converse-login-form .form-label,
+:root[data-contrast="high"] .conversejs #controlbox.logged-out converse-registration-form .form-label {
+  color: #ffffff !important;
+}
+
+:root[data-contrast="high"] .conversejs #controlbox converse-brand-logo .subdued {
+  color: #ffffff !important;
+}
+
 @media (max-width: 720px) {
   .site-header {
     flex-direction: column;
@@ -491,11 +530,11 @@ body {
   }
 
   .welcome-banner {
-    top: 4.25rem;
+    top: 6.75rem;
     grid-template-columns: 1fr;
     gap: 1rem;
     width: min(34rem, calc(100vw - 1.5rem));
-    max-height: calc(100vh - 9.5rem);
+    max-height: calc(100vh - 11rem);
     padding: 1.25rem 2.75rem 1.25rem 1.25rem;
   }
 
@@ -513,8 +552,13 @@ body {
     width: 10rem;
   }
 
-  .conversejs #controlbox.logged-out .box-flyout .controlbox-pane {
-    padding-top: 9.75rem;
+  .app-main {
+    padding-top: 6.75rem;
+  }
+
+  .app-main > converse-root {
+    min-height: calc(100vh - 10rem);
+    height: calc(100vh - 10rem);
   }
 }
 

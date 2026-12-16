@@ -58,6 +58,17 @@ export function createAuthBridgeService({
     }
   }
 
+  function requireRecentAuthentication(decoded) {
+    const authTime = Number(decoded?.auth_time);
+    const ageSeconds = Math.floor((nowFn() / 1000) - authTime);
+    if (!Number.isFinite(authTime) || ageSeconds < -60 || ageSeconds > 300) {
+      throw new HttpError(
+        401,
+        'For security, sign out and sign in again before deleting your account.'
+      );
+    }
+  }
+
   async function assertTurnstile(turnstileToken, remoteIp) {
     if (!turnstile?.enabled) {
       return;
@@ -153,9 +164,14 @@ export function createAuthBridgeService({
       const localpart = handleCheck.handle;
       const jid = `${localpart}@${xmppDomain}`;
       const nowIso = new Date(nowFn()).toISOString();
+      const uidHash = sha256Hex(decoded.uid);
 
       // Reserve uid <-> localpart transactionally BEFORE provisioning Prosody.
       await db.runTransaction(async (tx) => {
+        const erasureJob = await tx.get('erasure_jobs', uidHash);
+        if (erasureJob) {
+          throw new HttpError(409, 'This account is being permanently deleted.');
+        }
         const existingUser = await tx.get('users', decoded.uid);
         if (existingUser) {
           if (existingUser.status === 'revoked') {
@@ -196,6 +212,18 @@ export function createAuthBridgeService({
       const xmppPassword = passwordGenerator();
 
       try {
+        const mayProvision = await db.runTransaction(async (tx) => {
+          const erasureJob = await tx.get('erasure_jobs', uidHash);
+          const pendingUser = await tx.get('users', decoded.uid);
+          return (
+            !erasureJob &&
+            pendingUser?.status === 'pending' &&
+            pendingUser.localpart === localpart
+          );
+        });
+        if (!mayProvision) {
+          throw new HttpError(409, 'This account was changed during handle claiming.');
+        }
         await prosody.createUser(localpart, xmppPassword);
       } catch (err) {
         // Roll back reservation only if it is still pending and owned by this uid.
@@ -221,7 +249,19 @@ export function createAuthBridgeService({
       }
 
       const activeIso = new Date(nowFn()).toISOString();
-      await db.runTransaction(async (tx) => {
+      const activated = await db.runTransaction(async (tx) => {
+        const erasureJob = await tx.get('erasure_jobs', uidHash);
+        const pendingUser = await tx.get('users', decoded.uid);
+        const pendingHandle = await tx.get('handles', localpart);
+        if (
+          erasureJob ||
+          pendingUser?.status !== 'pending' ||
+          pendingUser.localpart !== localpart ||
+          pendingHandle?.status !== 'pending' ||
+          pendingHandle.uid !== decoded.uid
+        ) {
+          return false;
+        }
         tx.update('users', decoded.uid, {
           status: 'active',
           activatedAt: activeIso,
@@ -232,7 +272,12 @@ export function createAuthBridgeService({
           activatedAt: activeIso,
           updatedAt: activeIso,
         });
+        return true;
       });
+      if (!activated) {
+        await prosody.deleteUser(localpart);
+        throw new HttpError(409, 'This account was changed during handle claiming.');
+      }
 
       // Return xmppPassword once; it is never persisted in Firestore or logged.
       return { status: 201, body: { jid, xmppPassword } };
@@ -270,6 +315,95 @@ export function createAuthBridgeService({
       });
 
       return { status: 200, body: { jid: userDoc.jid, xmppPassword } };
+    },
+
+    async deleteAccount({ idToken, confirmation, confirmJid, remoteIp }) {
+      assertIpLimit('erase', remoteIp);
+      const decoded = await requireVerifiedIdToken(idToken);
+      requireRecentAuthentication(decoded);
+
+      if (confirmation !== 'ERASE') {
+        throw new HttpError(400, 'Enter ERASE to confirm permanent account deletion.');
+      }
+
+      const nowIso = new Date(nowFn()).toISOString();
+      const uidHash = sha256Hex(decoded.uid);
+      const userDoc = await db.runTransaction(async (tx) => {
+        const current = await tx.get('users', decoded.uid);
+        const erasureJob = await tx.get('erasure_jobs', uidHash);
+        if (erasureJob?.status === 'pending') {
+          return current;
+        }
+        if (current) {
+          tx.update('users', decoded.uid, {
+            status: 'erasing',
+            updatedAt: nowIso,
+          });
+        }
+        tx.set('erasure_jobs', uidHash, {
+          status: 'erasing',
+          uid: decoded.uid,
+          startedAt: nowIso,
+        });
+        return current ? { ...current, status: 'erasing' } : null;
+      });
+
+      if (userDoc?.localpart && confirmJid !== userDoc.jid) {
+        await db.runTransaction(async (tx) => {
+          const current = await tx.get('users', decoded.uid);
+          if (current?.status === 'erasing') {
+            tx.delete('erasure_jobs', uidHash);
+            tx.update('users', decoded.uid, {
+              status: userDoc.status,
+              updatedAt: nowIso,
+            });
+          }
+        });
+        throw new HttpError(400, 'The chat address confirmation does not match.');
+      }
+
+      if (userDoc?.localpart) {
+        await prosody.deleteUser(userDoc.localpart);
+      }
+
+      await db.runTransaction(async (tx) => {
+        if (userDoc) {
+          tx.delete('users', decoded.uid);
+          tx.set('handles', userDoc.localpart, {
+            localpart: userDoc.localpart,
+            jid: userDoc.jid,
+            status: 'revoked',
+            revokedAt: nowIso,
+            revokedReason: 'user_erased',
+          });
+        }
+        tx.delete('rate_limits', `verify_${decoded.uid}`);
+        if (decoded.email) {
+          tx.delete('rate_limits', `reset_${sha256Hex(decoded.email)}`);
+        }
+      });
+
+      try {
+        await auth.deleteUser(decoded.uid);
+      } catch {
+        throw new HttpError(
+          502,
+          'Your chat data was removed, but identity deletion failed. Sign in again to retry.'
+        );
+      }
+      await db.set('erasure_jobs', uidHash, {
+        status: 'pending',
+        requestedAt: new Date(nowFn()).toISOString(),
+      });
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          erased: true,
+          backupErasurePending: true,
+        },
+      };
     },
 
     async syncRevocations({ dryRun = false } = {}) {

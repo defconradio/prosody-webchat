@@ -81,10 +81,10 @@ test('consumeOneTimeHandoff returns fresh credentials once and rejects stale ent
   assert.equal(consumeOneTimeHandoff(storage, now), null);
 });
 
-test('buildConverseOptions produces secure fullscreen defaults and accepts optional one-time handoff', () => {
+test('buildConverseOptions produces secure embedded defaults and accepts optional one-time handoff', () => {
   const loc = { protocol: 'https:', host: 'chat.example.com', hostname: 'chat.example.com' };
   const opts = buildConverseOptions({}, loc);
-  assert.equal(opts.view_mode, 'fullscreen');
+  assert.equal(opts.view_mode, 'embedded');
   assert.equal(opts.websocket_url, 'wss://chat.example.com/xmpp-websocket');
   assert.equal(opts.allow_registration, false);
   assert.equal(opts.auto_login, false);

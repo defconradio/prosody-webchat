@@ -134,7 +134,7 @@ export function buildConverseOptions(userConfig = {}, loc, handoff = null, runti
   const locale = normalizeLocale(runtime?.locale) || normalizeLocale(cfg.defaultLocale) || DEFAULT_LOCALE;
 
   const options = {
-    view_mode: 'fullscreen',
+    view_mode: 'embedded',
     assets_path: './vendor/converse/',
     websocket_url: websocketUrl,
     authentication: 'login',

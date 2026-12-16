@@ -31,6 +31,15 @@ RETENTION="${BACKUP_RETENTION:-14}"
 
 # Reuse the pinned image: it is already local and has tar, find and chown.
 IMAGE="prosodyim/prosody:13.0"
+BACKUP_LOCK_FILE="${BACKUP_LOCK_FILE:-/tmp/prosody-webchat-backup.lock}"
+
+if [[ "${BACKUP_LOCK_HELD:-0}" != "1" ]]; then
+  exec 9>"$BACKUP_LOCK_FILE"
+  if ! flock -n 9; then
+    echo "Error: another backup is already running" >&2
+    exit 1
+  fi
+fi
 
 PROSODY_VOL="${PROJECT}_prosody_data"
 CADDY_VOL="${PROJECT}_caddy_data"
@@ -133,7 +142,7 @@ cmd_backup() {
   echo "OK  ${out} (${size})"
   echo "    sha256: $(cut -d' ' -f1 < "$out.sha256")"
 
-  prune
+  prune "$out"
   echo
   echo "This archive is on the same host as the data. Copy it off the VPS:"
   echo "  scp $(basename "$out") user@elsewhere:/path/to/backups/"
@@ -194,6 +203,7 @@ cmd_list() {
 }
 
 prune() {
+  local protected="${1:-}"
   local -a files=()
   local f
   # Oldest first: the timestamp in the name sorts lexicographically.
@@ -204,12 +214,20 @@ prune() {
   local count="${#files[@]}"
   (( count > RETENTION )) || return 0
 
-  local remove=$(( count - RETENTION ))
+  local -a old=()
+  for f in "${files[@]}"; do
+    [[ "$f" == "$protected" ]] || old+=("$f")
+  done
+
+  local keep_old=$(( RETENTION - 1 ))
+  (( keep_old < 0 )) && keep_old=0
+  local remove=$(( ${#old[@]} - keep_old ))
+  (( remove > 0 )) || return 0
   echo "Pruning ${remove} archive(s), keeping the newest ${RETENTION}:"
   local i
   for (( i = 0; i < remove; i++ )); do
-    echo "  - $(basename "${files[$i]}")"
-    rm -f "${files[$i]}" "${files[$i]}.sha256"
+    echo "  - $(basename "${old[$i]}")"
+    rm -f "${old[$i]}" "${old[$i]}.sha256"
   done
 }
 

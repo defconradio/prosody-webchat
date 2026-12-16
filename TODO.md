@@ -7,6 +7,7 @@
 - [x] Unused `/http-bind` (BOSH) and `/internal_provision/*` explicitly blocked (`404`) at Caddy.
 - [x] Privacy-first MAM setting: `MAM_RETENTION=off` by default, with explicit finite-duration opt-in if server-side history is required.
 - [x] Existing MAM and MUC archive stores purged; old encrypted backups replaced with a post-purge clean backup.
+- [x] Self-service account erasure: reauthenticate recently, purge all live Prosody user storage, delete Firebase Auth and Firestore identity records, keep only a UID-free handle tombstone, and retire older encrypted backups through the erasure cron.
 - [x] Stateless `auth-bridge` (`POST /send-verification`, `POST /send-reset`, `POST /claim-handle`, `POST /rotate-password`) with `verifyIdToken(idToken, true)`, transactional Firestore handle locking + rollback, persistent Firestore email cooldowns, generic `200` reset responses, and optional Cloudflare Turnstile verification.
 - [x] Revocation/deletion sync script (`./scripts/xmpp-ctl.sh sync-revocations`) that deletes Prosody accounts, disconnects active sessions, and permanently tombstones `handles/{localpart}` as `status: "revoked"`. Scheduled every 10 minutes via `crontab`.
 - [x] Least-privilege `firestore.rules` (`users/{uid}` owner-read-only, `handles/*` and `rate_limits/*` deny-all).

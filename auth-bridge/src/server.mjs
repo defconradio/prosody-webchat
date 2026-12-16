@@ -166,6 +166,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (method === 'POST' && pathname === '/delete-account') {
+      const body = await readJsonBody(req);
+      const result = await service.deleteAccount({
+        idToken,
+        confirmation: body.confirmation,
+        confirmJid: body.confirmJid,
+        remoteIp,
+      });
+      sendJson(req, res, result.status, result.body);
+      return;
+    }
+
     sendJson(req, res, 404, { error: 'Not found.' });
   } catch (err) {
     if (err instanceof HttpError) {

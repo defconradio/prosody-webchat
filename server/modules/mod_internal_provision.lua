@@ -8,6 +8,7 @@
 --   DELETE /internal_provision/users/<username>
 
 local usermanager = require "core.usermanager";
+local storagemanager = require "core.storagemanager";
 local hashes = require "util.hashes";
 local json = require "util.json";
 
@@ -127,7 +128,7 @@ local function handle_user_route(event, tail)
 			module:log("error", "Failed to create user %s@%s: %s", username, host, tostring(err));
 			return json_response(event.response, 500, { error = "Failed to create user" });
 		end
-		module:log("info", "Provisioned user %s@%s", username, host);
+		module:log("info", "Provisioned an XMPP account");
 		return json_response(event.response, 201, { jid = username .. "@" .. host, created = true });
 	end
 
@@ -145,13 +146,19 @@ local function handle_user_route(event, tail)
 			return json_response(event.response, 500, { error = "Failed to update password" });
 		end
 		local disconnected = disconnect_user_sessions(username);
-		module:log("info", "Rotated password for %s@%s (disconnected %d sessions)", username, host, disconnected);
+		module:log("info", "Rotated an XMPP password (disconnected %d sessions)", disconnected);
 		return json_response(event.response, 200, { jid = username .. "@" .. host, rotated = true, disconnected = disconnected });
 	end
 
 	if method == "DELETE" and subresource == nil then
 		local disconnected = disconnect_user_sessions(username);
 		if not usermanager.user_exists(username, host) then
+			local purged, purge_err = storagemanager.purge(username, host);
+			if not purged then
+				module:log("error", "Failed to purge residual XMPP user stores: %s", tostring(purge_err));
+				return json_response(event.response, 500, { error = "Failed to purge user stores", disconnected = disconnected });
+			end
+			module:log("info", "Purged residual XMPP user stores (disconnected %d sessions)", disconnected);
 			return json_response(event.response, 404, { error = "User not found", disconnected = disconnected });
 		end
 		local deleted, err = usermanager.delete_user(username, host);
@@ -159,7 +166,7 @@ local function handle_user_route(event, tail)
 			module:log("error", "Failed to delete user %s@%s: %s", username, host, tostring(err));
 			return json_response(event.response, 500, { error = "Failed to delete user" });
 		end
-		module:log("info", "Deleted user %s@%s (disconnected %d sessions)", username, host, disconnected);
+		module:log("info", "Deleted an XMPP account (disconnected %d sessions)", disconnected);
 		return json_response(event.response, 200, { jid = username .. "@" .. host, deleted = true, disconnected = disconnected });
 	end
 
