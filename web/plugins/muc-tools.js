@@ -246,7 +246,7 @@ converse.plugins.add(PLUGIN_NAME, {
       if (requestHandler) connection.deleteHandler(requestHandler);
       requestHandler = connection.addHandler(
         (stanza) => showVoiceRequest.call(this, stanza),
-        'jabber:x:data',
+        null,
         'message'
       );
     });
