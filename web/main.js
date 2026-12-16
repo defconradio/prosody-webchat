@@ -136,15 +136,6 @@ async function start() {
     return;
   }
 
-  if (accountLinkEl && typeof window.converse.listen?.on === 'function') {
-    window.converse.listen.on('connected', () => {
-      accountLinkEl.hidden = true;
-    });
-    window.converse.listen.on('logout', () => {
-      accountLinkEl.hidden = false;
-    });
-  }
-
   try {
     await window.converse.initialize(options);
     if (noticeEl) {
