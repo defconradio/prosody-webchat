@@ -93,7 +93,26 @@ function converseBundleReady(timeoutMs = 15000) {
   });
 }
 
+function observeConverseAccessibility() {
+  const apply = () => {
+    const label = i18n.t('converse.loginInfoLabel');
+    for (const button of document.querySelectorAll('button[data-bs-title="Info"], button[data-toggle="popover"]')) {
+      if (!button.getAttribute('aria-label')) {
+        button.setAttribute('aria-label', label);
+      }
+    }
+  };
+
+  apply();
+  if (typeof MutationObserver !== 'function') return;
+  const target = document.querySelector('converse-root') || document.body;
+  const observer = new MutationObserver(apply);
+  observer.observe(target, { childList: true, subtree: true });
+}
+
 async function start() {
+  observeConverseAccessibility();
+
   if (!(await converseBundleReady())) {
     showNotice(
       i18n.t('err.bundleMissingTitle'),

@@ -17,15 +17,16 @@ export const MESSAGES = {
     'a11y.controlsLabel': 'Accesibilidad, idioma y cuenta',
     'a11y.contrastOn': 'Alto contraste: Activo',
     'a11y.contrastOff': 'Alto contraste',
-    'a11y.contrastLabelOn': 'Desactivar modo de alto contraste para baja visi\u00f3n',
-    'a11y.contrastLabelOff': 'Activar modo de alto contraste para baja visi\u00f3n',
+    'a11y.contrastLabelOn': 'Alto contraste: Activo — Desactivar modo de alto contraste para baja visi\u00f3n',
+    'a11y.contrastLabelOff': 'Alto contraste — Activar modo de alto contraste para baja visi\u00f3n',
     'a11y.contrastAnnounceOn': 'Modo de alto contraste activado.',
     'a11y.contrastAnnounceOff': 'Modo de alto contraste desactivado.',
     'lang.switchText': 'EN',
-    'lang.switchLabel': 'Cambiar idioma a ingl\u00e9s',
+    'lang.switchLabel': 'EN — Cambiar idioma a ingl\u00e9s',
     'lang.switchedAnnouncement': 'Idioma cambiado a espa\u00f1ol.',
     'nav.account': 'Iniciar sesión',
-    'nav.accountLabel': 'Ir al portal de cuenta y registro XMPP',
+    'nav.accountLabel': 'Iniciar sesión — Ir al portal de cuenta y registro XMPP',
+    'converse.loginInfoLabel': 'Información sobre el inicio de sesión XMPP',
     'welcome.title': 'Gracias por ayudar a construir xmpp.lat',
     'welcome.message': 'Queremos extender un enorme agradecimiento a todas las personas que participaron y ayudaron a hacer posible www.xmpp.lat: un espacio de comunicación seguro creado para nuestra región. Esta iniciativa no habría sido posible sin el generoso apoyo de quienes colaboran con el proyecto:',
     'welcome.bashrack': 'por donar la infraestructura VPS que aloja nuestros servicios.',
@@ -144,15 +145,16 @@ export const MESSAGES = {
     'a11y.controlsLabel': 'Accessibility, language, and account',
     'a11y.contrastOn': 'High contrast: On',
     'a11y.contrastOff': 'High contrast',
-    'a11y.contrastLabelOn': 'Turn off high-contrast mode for low vision',
-    'a11y.contrastLabelOff': 'Turn on high-contrast mode for low vision',
+    'a11y.contrastLabelOn': 'High contrast: On — Turn off high-contrast mode for low vision',
+    'a11y.contrastLabelOff': 'High contrast — Turn on high-contrast mode for low vision',
     'a11y.contrastAnnounceOn': 'High-contrast mode enabled.',
     'a11y.contrastAnnounceOff': 'High-contrast mode disabled.',
     'lang.switchText': 'ES',
-    'lang.switchLabel': 'Switch language to Spanish',
+    'lang.switchLabel': 'ES — Switch language to Spanish',
     'lang.switchedAnnouncement': 'Language switched to English.',
     'nav.account': 'Log in',
-    'nav.accountLabel': 'Open XMPP account and registration portal',
+    'nav.accountLabel': 'Log in — Open XMPP account and registration portal',
+    'converse.loginInfoLabel': 'XMPP sign-in information',
     'welcome.title': 'Thank you for helping build xmpp.lat',
     'welcome.message': 'We want to extend a huge thank you to everyone who participated and helped make www.xmpp.lat possible—a secure communication space built for our region. This initiative would not have been possible without the generous support of our collaborators:',
     'welcome.bashrack': 'for donating the VPS infrastructure to host our services.',
@@ -600,6 +602,10 @@ export function initContrastToggle(win = window, doc = document, { button, annou
     if (button) {
       button.setAttribute('aria-pressed', String(isHigh));
       button.setAttribute('aria-label', t(isHigh ? 'a11y.contrastLabelOn' : 'a11y.contrastLabelOff'));
+      const label = button.querySelector('[data-control-label="contrast"]');
+      if (label) {
+        label.textContent = t(isHigh ? 'a11y.contrastOn' : 'a11y.contrastOff');
+      }
     }
     if (announce && announcer) {
       announcer.textContent = t(isHigh ? 'a11y.contrastAnnounceOn' : 'a11y.contrastAnnounceOff');

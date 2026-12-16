@@ -328,12 +328,12 @@ summary:focus-visible {
 }
 
 .btn-primary {
-  background-color: #0284c7;
+  background-color: #0369a1;
   color: #f8fafc;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #0369a1;
+  background-color: #075985;
 }
 
 .btn-secondary {
