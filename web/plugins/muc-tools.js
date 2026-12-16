@@ -198,18 +198,25 @@ converse.plugins.add(PLUGIN_NAME, {
     }
 
     function showVoiceRequest(stanza) {
-      const form = stanza.querySelector('x[xmlns="jabber:x:data"]');
-      const formType = form?.querySelector('field[var="FORM_TYPE"] value')?.textContent;
+      const form = stanza.getElementsByTagNameNS('jabber:x:data', 'x')[0];
+      const fieldValue = (name) => {
+        const fields = form
+          ? Array.from(form.getElementsByTagNameNS('jabber:x:data', 'field'))
+          : [];
+        const field = fields.find((candidate) => candidate.getAttribute('var') === name);
+        return field?.getElementsByTagNameNS('jabber:x:data', 'value')[0]?.textContent;
+      };
+      const formType = fieldValue('FORM_TYPE');
       if (formType !== Strophe.NS.MUC_REQUEST) return true;
 
       const roomJid = Strophe.getBareJidFromJid(stanza.getAttribute('from'));
       const room = roomModel(roomJid);
       if (!room || room.getOwnRole?.() !== 'moderator') return true;
-      const jid = form.querySelector('field[var="muc#jid"] value')?.textContent;
-      const nick = form.querySelector('field[var="muc#roomnick"] value')?.textContent
+      const jid = fieldValue('muc#jid');
+      const nick = fieldValue('muc#roomnick')
         || Strophe.getResourceFromJid(jid);
       if (!jid || !nick) return true;
-      if (form.querySelector('field[var="muc#role"] value')?.textContent !== 'participant') return true;
+      if (fieldValue('muc#role') !== 'participant') return true;
 
       const key = `${roomJid}\u0000${jid}`;
       const chat = chatElement(roomJid)?.querySelector('.bottom-panel');
