@@ -51,6 +51,82 @@
     <h1 id="mainHeading" class="visually-hidden">Chat XMPP con Prosody y Converse.js</h1>
     <converse-root></converse-root>
 
+    <section
+      id="welcomeBanner"
+      class="welcome-banner"
+      role="region"
+      aria-labelledby="welcomeTitle"
+    >
+      <button
+        id="dismissWelcomeBtn"
+        class="welcome-dismiss"
+        type="button"
+        aria-label="Cerrar aviso de bienvenida"
+      >×</button>
+
+      <div class="welcome-copy">
+        <h2 id="welcomeTitle">Gracias por ayudar a construir xmpp.lat</h2>
+        <p id="welcomeMessage">
+          Queremos extender un enorme agradecimiento a todas las personas que
+          participaron y ayudaron a hacer posible <strong>www.xmpp.lat</strong>:
+          un espacio de comunicación seguro creado para nuestra región.
+          Esta iniciativa no habría sido posible sin el generoso apoyo de quienes
+          colaboran con el proyecto:
+        </p>
+        <ul class="welcome-credits">
+          <li>
+            <strong>Bashrack</strong> (<a href="https://bashrack.com" rel="noreferrer">bashrack.com</a>),
+            <span id="welcomeBashrack">por donar la infraestructura VPS que aloja nuestros servicios.</span>
+          </li>
+          <li>
+            <a href="https://defcon.lat" rel="noreferrer"><strong>defcon.lat</strong></a>,
+            <span id="welcomeDefcon">por liderar el desarrollo de la plataforma.</span>
+          </li>
+          <li>
+            <a href="https://github.com/defconradio" rel="noreferrer"><strong>@defconradio</strong></a>,
+            <span id="welcomeDefconradio">por su valiosa colaboración en privacidad y repositorios públicos.</span>
+          </li>
+        </ul>
+        <p id="welcomeStatus">
+          Estamos ajustando y adaptando el servidor para mejorar sus controles
+          de privacidad y seguridad. Gracias por formar parte
+          de esta comunidad y ayudarnos a construir un entorno digital más seguro.
+        </p>
+        <div class="welcome-privacy">
+          <h3 id="welcomePrivacyTitle">Privacidad del servidor (WIP)</h3>
+          <p id="welcomePrivacyBody">
+            El servidor no conserva archivos de mensajes mediante MAM. Prosody
+            aún procesa cada mensaje para entregarlo y puede ver metadatos:
+            JID, fechas, participantes, salas, tamaño de archivos y dirección
+            IP de conexión. OMEMO cifra el contenido de extremo a extremo; sin
+            OMEMO, el operador del servidor puede leer el contenido mientras
+            procesa el mensaje. La cola sin conexión solo conserva mensajes
+            temporalmente hasta su entrega.
+          </p>
+        </div>
+      </div>
+
+      <aside class="welcome-donation" aria-labelledby="donationTitle">
+        <h3 id="donationTitle">Apoya el proyecto</h3>
+        <a
+          class="donation-qr-link"
+          href="bitcoin:bc1qj7lumv0n54suwy5a6q4lxv0lejfhzzyr8ukhn9"
+          aria-label="Donar Bitcoin a xmpp.lat"
+        >
+          <img
+            id="donationQr"
+            class="donation-qr"
+            src="./xmpp-lat-btc-qr.svg"
+            alt="Código QR para donar Bitcoin a xmpp.lat"
+            width="200"
+            height="200"
+          >
+        </a>
+        <p id="donationHint">Escanea o usa la dirección Bitcoin:</p>
+        <code id="bitcoinAddress">bc1qj7lumv0n54suwy5a6q4lxv0lejfhzzyr8ukhn9</code>
+      </aside>
+    </section>
+
     <noscript>
       <section class="setup-shell" aria-label="Se requiere JavaScript">
         <div class="setup-card">

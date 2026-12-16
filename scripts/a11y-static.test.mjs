@@ -57,6 +57,17 @@ test('HTML entrypoints have valid Spanish default language, single h1, skip link
 test('the Converse navbar is hidden and stylesheets enforce focus, reduced motion, and high contrast', () => {
   const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   assert.match(indexHtml, /<!--\s*a new cat in town\s*-->/);
+  assert.match(indexHtml, /id="welcomeBanner"/, 'chat index must include the welcome banner');
+  assert.match(
+    indexHtml,
+    /href="bitcoin:bc1qj7lumv0n54suwy5a6q4lxv0lejfhzzyr8ukhn9"/,
+    'welcome banner must link the published Bitcoin donation address'
+  );
+  assert.match(
+    indexHtml,
+    /src="\.\/xmpp-lat-btc-qr\.svg"/,
+    'welcome banner must use the self-hosted QR asset'
+  );
   assert.match(
     indexHtml,
     /<header\b[\s\S]*?<footer\b/i,
