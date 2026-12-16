@@ -70,6 +70,18 @@ If native clients connect over port `5222`, copy Caddy's certificate into Prosod
 
 ## Local testing (loopback only, no Firebase needed)
 
+To preview only the static web client:
+
+```bash
+python3 scripts/serve.py
+# Optional: python3 scripts/serve.py 8080
+# LAN access: python3 scripts/serve.py --host 0.0.0.0
+```
+
+Then open `http://127.0.0.1:8099` (or the selected port). This server binds only to loopback.
+
+To exercise the full local stack:
+
 ```bash
 ./scripts/fetch-converse.sh
 cp .env.example .env

@@ -640,7 +640,7 @@ body.converse-authenticated .app-main > converse-root {
   }
 
   .welcome-banner {
-    top: 6.75rem;
+    top: calc(3.5rem + 0.125rem);
     left: 0.5rem;
     right: 0.5rem;
     transform: none;
@@ -648,7 +648,7 @@ body.converse-authenticated .app-main > converse-root {
     gap: 1rem;
     width: auto;
     max-height: calc(100vh - 11rem);
-    padding: 1.25rem 2.75rem 1.25rem 1.25rem;
+    padding: 0.5rem 2.75rem 1.25rem 1.25rem;
   }
 
   .site-footer {
@@ -666,10 +666,11 @@ body.converse-authenticated .app-main > converse-root {
   }
 
   .app-main {
-    padding-top: 6.75rem;
+    padding-top: 2.25rem;
   }
 
   body:not(.converse-authenticated) .app-main {
+    padding-top: calc(3.5rem + 0.125rem);
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 
@@ -709,9 +710,14 @@ body.converse-authenticated .app-main > converse-root {
     margin-top: 0;
   }
 
+  body:not(.converse-authenticated) #controlbox.logged-out converse-brand-logo .brand-heading {
+    padding-top: 0.6875rem !important;
+  }
+
   body:not(.converse-authenticated) #controlbox.logged-out converse-brand-logo converse-logo {
     width: 10rem;
     height: 8.9rem;
+    margin-top: 0 !important;
   }
 
   body:not(.converse-authenticated) #controlbox.logged-out converse-login-form,
