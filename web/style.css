@@ -529,7 +529,7 @@ body.converse-authenticated .app-main > converse-root {
   max-width: 100%;
   height: 14.25rem;
   margin: 0 auto;
-  background: url("./latam.svg") center / contain no-repeat;
+  background: url("./xmpp-lat-logo.png") center / contain no-repeat;
 }
 
 .conversejs #controlbox converse-brand-logo converse-logo > svg {
