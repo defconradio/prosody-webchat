@@ -151,6 +151,12 @@ test('the client waits for the Converse.js global instead of assuming a load ord
   assert.match(src, /await converseBundleReady\(\)/);
 });
 
+test('the welcome banner dismissal lasts only until the next page load', () => {
+  const src = readFileSync(new URL('../web/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /prosody-webchat-welcome-dismissed/);
+  assert.match(src, /dismissWelcomeBtnEl\.addEventListener\('click'/);
+});
+
 test('buildConverseOptions respects validated runtime locale and defaults to Spanish', () => {
   const loc = { protocol: 'https:', host: 'chat.example.com', hostname: 'chat.example.com' };
   assert.equal(buildConverseOptions({}, loc).i18n, 'es');
