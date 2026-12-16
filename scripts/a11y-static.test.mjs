@@ -130,6 +130,20 @@ test('authenticated mobile chat keeps the list reachable and fills the viewport'
   );
 });
 
+test('desktop login logo top spacing stays compact', () => {
+  const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  assert.match(
+    css,
+    /@media \(min-width:\s*721px\)\s*\{\s*body:not\(\.converse-authenticated\) \.conversejs #controlbox\.logged-out converse-brand-logo\s*\{\s*margin-top:\s*0 !important;/s,
+    'desktop login logo must not inherit Converse’s large breakpoint margin'
+  );
+  assert.match(
+    css,
+    /body:not\(\.converse-authenticated\) \.conversejs #controlbox\.logged-out converse-brand-logo \.brand-heading\s*\{\s*padding-top:\s*0 !important;/,
+    'desktop login logo must not inherit excess heading top padding'
+  );
+});
+
 test('web client JavaScript never writes raw innerHTML', () => {
   const jsFiles = [
     new URL('../web/i18n.js', import.meta.url),
