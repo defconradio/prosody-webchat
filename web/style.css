@@ -632,6 +632,16 @@ body.converse-authenticated .app-main > converse-root {
   display: none;
 }
 
+@media (min-width: 721px) {
+  body:not(.converse-authenticated) .conversejs #controlbox.logged-out converse-brand-logo {
+    margin-top: 0 !important;
+  }
+
+  body:not(.converse-authenticated) .conversejs #controlbox.logged-out converse-brand-logo .brand-heading {
+    padding-top: 0 !important;
+  }
+}
+
 .conversejs #controlbox.logged-out converse-login-form .form-label,
 .conversejs #controlbox.logged-out converse-registration-form .form-label {
   color: #f8f8f2 !important;
