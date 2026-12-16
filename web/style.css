@@ -120,6 +120,24 @@ body.converse-authenticated .app-main > converse-root {
   height: calc(100vh - 4rem);
 }
 
+@media (min-width: 768px) {
+  .conversejs converse-chats.converse-embedded #controlbox .box-flyout {
+    left: 0;
+    width: 20rem !important;
+    min-width: 20rem !important;
+    max-width: 20rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .conversejs converse-chats.converse-embedded #controlbox,
+  .conversejs converse-chats.converse-embedded #controlbox .box-flyout {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+}
+
 .skip-link {
   position: fixed;
   top: -4rem;
