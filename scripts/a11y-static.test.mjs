@@ -54,9 +54,27 @@ test('HTML entrypoints have valid Spanish default language, single h1, skip link
   }
 });
 
-test('header nav placement places Converse navbar below Account link and stylesheets enforce focus, reduced motion, and high contrast', () => {
+test('the Converse navbar is hidden and stylesheets enforce focus, reduced motion, and high contrast', () => {
   const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   assert.match(indexHtml, /<!--\s*a new cat in town\s*-->/);
+  assert.match(indexHtml, /id="welcomeBanner"/, 'chat index must include the welcome banner');
+  assert.match(
+    indexHtml,
+    /href="bitcoin:bc1qj7lumv0n54suwy5a6q4lxv0lejfhzzyr8ukhn9"/,
+    'welcome banner must link the published Bitcoin donation address'
+  );
+  assert.match(
+    indexHtml,
+    /src="\.\/xmpp-lat-btc-qr\.svg"/,
+    'welcome banner must use the self-hosted QR asset'
+  );
+  assert.match(
+    indexHtml,
+    /<header\b[\s\S]*?<footer\b/i,
+    'web/index.html must place the cat banner in the footer after the main content'
+  );
+  const header = indexHtml.match(/<header\b[\s\S]*?<\/header>/i)?.[0] ?? '';
+  assert.doesNotMatch(header, /cat-banner|cat-pfp|cat-tagline/i, 'the cat banner must not remain in the site header');
 
   const cssFiles = [
     { name: 'web/style.css', url: new URL('../web/style.css', import.meta.url) },
@@ -71,7 +89,11 @@ test('header nav placement places Converse navbar below Account link and stylesh
   }
 
   const indexCss = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
-  assert.match(indexCss, /converse-controlbox-navbar/, 'web/style.css must position converse-controlbox-navbar in the header below Account / Sign up');
+  assert.match(
+    indexCss,
+    /\.conversejs #controlbox converse-controlbox-navbar\s*\{[^}]*display:\s*none\s*!important;/s,
+    'web/style.css must hide the redundant Converse navbar behind the site header'
+  );
 });
 
 test('web client JavaScript never writes raw innerHTML', () => {

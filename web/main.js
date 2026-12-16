@@ -3,7 +3,6 @@ import {
   INDEX_BINDINGS,
   initContrastToggle,
   initI18n,
-  localizeConverseNavbar,
 } from './i18n.js';
 
 const noticeEl = document.getElementById('setupNotice');
@@ -14,6 +13,10 @@ const accountLinkEl = document.getElementById('accountLink');
 const langToggleBtnEl = document.getElementById('langToggleBtn');
 const contrastToggleBtnEl = document.getElementById('contrastToggleBtn');
 const announcerEl = document.getElementById('a11yAnnouncer');
+const welcomeBannerEl = document.getElementById('welcomeBanner');
+const dismissWelcomeBtnEl = document.getElementById('dismissWelcomeBtn');
+
+const WELCOME_STORAGE_KEY = 'prosody-webchat-welcome-dismissed';
 
 const i18n = initI18n(window, document, { bindings: INDEX_BINDINGS });
 const contrast = initContrastToggle(window, document, {
@@ -40,7 +43,6 @@ if (langToggleBtnEl) {
     const nextLocale = i18n.getLocale() === 'es' ? 'en' : 'es';
     i18n.setLocale(nextLocale, { persist: true });
     contrast.syncLabels();
-    localizeConverseNavbar(document, nextLocale);
     if (announcerEl) {
       announcerEl.textContent = i18n.t('lang.switchedAnnouncement');
     }
@@ -49,15 +51,23 @@ if (langToggleBtnEl) {
   });
 }
 
-function observeConverseNavbar() {
-  const apply = () => localizeConverseNavbar(document, i18n.getLocale());
-  apply();
-  if (typeof MutationObserver !== 'function') return;
-  const target = document.querySelector('converse-root') || document.body;
-  const observer = new MutationObserver(() => {
-    apply();
+try {
+  if (welcomeBannerEl && window.sessionStorage.getItem(WELCOME_STORAGE_KEY) === '1') {
+    welcomeBannerEl.hidden = true;
+  }
+} catch {
+  // Session storage can be blocked in hardened browsers; the banner remains usable.
+}
+
+if (welcomeBannerEl && dismissWelcomeBtnEl) {
+  dismissWelcomeBtnEl.addEventListener('click', () => {
+    welcomeBannerEl.hidden = true;
+    try {
+      window.sessionStorage.setItem(WELCOME_STORAGE_KEY, '1');
+    } catch {
+      // The dismissal still applies for the current page.
+    }
   });
-  observer.observe(target, { childList: true, subtree: true });
 }
 
 // Converse.js 14 is an ES module, so it is loaded with <script type="module">.
@@ -84,8 +94,6 @@ function converseBundleReady(timeoutMs = 15000) {
 }
 
 async function start() {
-  observeConverseNavbar();
-
   if (!(await converseBundleReady())) {
     showNotice(
       i18n.t('err.bundleMissingTitle'),
@@ -120,7 +128,6 @@ async function start() {
 
   try {
     await window.converse.initialize(options);
-    localizeConverseNavbar(document, i18n.getLocale());
     if (noticeEl) {
       noticeEl.hidden = true;
     }
