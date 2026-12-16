@@ -106,6 +106,7 @@ test('web client JavaScript never writes raw innerHTML', () => {
     new URL('../web/i18n.js', import.meta.url),
     new URL('../web/bootstrap.js', import.meta.url),
     new URL('../web/main.js', import.meta.url),
+    new URL('../web/plugins/muc-tools.js', import.meta.url),
     new URL('../web/account/account.js', import.meta.url),
   ];
   for (const fileUrl of jsFiles) {

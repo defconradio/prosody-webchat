@@ -89,6 +89,7 @@ test('buildConverseOptions produces secure embedded defaults and accepts optiona
   assert.equal(opts.allow_registration, false);
   assert.equal(opts.auto_login, false);
   assert.equal(opts.omemo_default, true);
+  assert.deepEqual(opts.whitelisted_plugins, ['xmpp-lat-muc-tools']);
   assert.equal(opts.theme, 'classic');
   assert.equal(opts.i18n, 'es');
 
@@ -141,6 +142,24 @@ test('the Converse.js bundle is loaded as an ES module', () => {
     /\sdefer\b/,
     'type="module" scripts are deferred already; defer is redundant'
   );
+});
+
+test('the local MUC tools plugin loads after Converse and before client initialization', () => {
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  const bundle = html.indexOf('converse.min.js');
+  const plugin = html.indexOf('plugins/muc-tools.js');
+  const main = html.indexOf('main.js');
+
+  assert.ok(bundle >= 0 && plugin > bundle && main > plugin);
+  assert.match(html.slice(plugin - 40, plugin + 80), /type=["']module["']/);
+});
+
+test('MUC tools use local discovery and XEP-0045 voice request forms', () => {
+  const plugin = readFileSync(new URL('../web/plugins/muc-tools.js', import.meta.url), 'utf8');
+  assert.match(plugin, /api\.disco\.items/);
+  assert.doesNotMatch(plugin, /search\.jabber\.network/);
+  assert.match(plugin, /http:\/\/jabber\.org\/protocol\/muc#request/);
+  assert.match(plugin, /muc#request_allow/);
 });
 
 test('the client waits for the Converse.js global instead of assuming a load order', () => {
