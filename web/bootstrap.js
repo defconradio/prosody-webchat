@@ -145,6 +145,7 @@ export function buildConverseOptions(userConfig = {}, loc, handoff = null, runti
     allow_message_corrections: 'last',
     allow_message_retraction: 'all',
     message_archiving: 'always',
+    omemo_default: true,
     enable_smacks: true,
     show_desktop_notifications: true,
     i18n: locale,

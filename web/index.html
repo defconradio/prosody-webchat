@@ -93,15 +93,17 @@
           de esta comunidad y ayudarnos a construir un entorno digital más seguro.
         </p>
         <div class="welcome-privacy">
-          <h3 id="welcomePrivacyTitle">Privacidad del servidor (WIP)</h3>
+          <h3 id="welcomePrivacyTitle">Tu privacidad, explicada</h3>
           <p id="welcomePrivacyBody">
-            El servidor no conserva archivos de mensajes mediante MAM. Prosody
-            aún procesa cada mensaje para entregarlo y puede ver metadatos:
-            JID, fechas, participantes, salas, tamaño de archivos y dirección
-            IP de conexión. OMEMO cifra el contenido de extremo a extremo; sin
-            OMEMO, el operador del servidor puede leer el contenido mientras
-            procesa el mensaje. La cola sin conexión solo conserva mensajes
-            temporalmente hasta su entrega.
+            Tu conexión está cifrada durante el viaje entre tu dispositivo y
+            xmpp.lat. En conversaciones compatibles, OMEMO también cifra el
+            contenido de extremo a extremo de forma predeterminada: solo las
+            personas de la conversación pueden leerlo. El servidor mantiene
+            tu cuenta, una versión protegida de tu contraseña, contactos,
+            salas y claves públicas de cifrado, y procesa temporalmente
+            metadatos y archivos. No guardamos un historial de mensajes y los
+            archivos compartidos se eliminan después de 7 días. Si la opción
+            de cifrado aparece desactivada, no compartas información sensible.
           </p>
         </div>
       </div>
@@ -146,9 +148,14 @@
   </main>
 
   <footer class="site-footer">
-    <div class="cat-banner" role="img" aria-label="Un gato nuevo en la ciudad">
+    <div class="cat-banner" role="group" aria-label="Un gato nuevo en la ciudad">
       <span class="cat-pfp" aria-hidden="true"></span>
-      <span class="cat-tagline">Un gato nuevo en la ciudad</span>
+      <div class="cat-copy">
+        <span class="cat-tagline">Un gato nuevo en la ciudad</span>
+        <a class="cat-support" href="xmpp:soporte@xmpp.lat">
+          <span class="cat-support-label">Soporte:</span> soporte@xmpp.lat
+        </a>
+      </div>
     </div>
   </footer>
 

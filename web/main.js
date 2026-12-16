@@ -101,13 +101,27 @@ function observeConverseAccessibility() {
         button.setAttribute('aria-label', label);
       }
     }
+
+    const controlbox = document.getElementById('controlbox');
+    document.body.classList.toggle(
+      'converse-authenticated',
+      Boolean(controlbox && !controlbox.classList.contains('logged-out'))
+    );
+
+    const brandLink = document.querySelector('converse-brand-logo .brand-heading');
+    if (brandLink) {
+      brandLink.setAttribute('href', './');
+      brandLink.removeAttribute('target');
+      brandLink.removeAttribute('rel');
+      brandLink.setAttribute('aria-label', 'xmpp.lat - Seguridad y Defensa');
+    }
   };
 
   apply();
   if (typeof MutationObserver !== 'function') return;
   const target = document.querySelector('converse-root') || document.body;
   const observer = new MutationObserver(apply);
-  observer.observe(target, { childList: true, subtree: true });
+  observer.observe(target, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
 }
 
 async function start() {
