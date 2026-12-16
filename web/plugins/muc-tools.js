@@ -258,6 +258,10 @@ converse.plugins.add(PLUGIN_NAME, {
       );
     });
 
+    api.listen.on('message', ({ stanza }) => {
+      if (stanza) showVoiceRequest(stanza);
+    });
+
     api.listen.on('chatBoxViewInitialized', (view) => {
       addDirectoryControl();
       if (view?.model?.get?.('type') === 'chatroom') addVisitorRequestButton(view.model);
