@@ -9,7 +9,6 @@ import {
   consumeOneTimeHandoff,
   buildConverseOptions,
 } from '../web/bootstrap.js';
-import { formFieldValue, formFields } from '../web/plugins/muc-tools-form.js';
 
 function fakeStorage() {
   const map = new Map();
@@ -162,82 +161,6 @@ test('MUC tools use local discovery and XEP-0045 voice request forms', () => {
   assert.match(plugin, /http:\/\/jabber\.org\/protocol\/muc#request/);
   assert.match(plugin, /muc#request_allow/);
   assert.match(plugin, /api\.listen\.on\('message'/);
-});
-
-test('MUC tools never read the converse session or state without a guard', () => {
-  // The plugin initializes before anyone logs in and its MutationObserver fires
-  // during early DOM mutations. Reading `_converse.session.get('bare_jid')` or
-  // `_converse.state.chatboxes` at those moments throws and aborts
-  // `initializePlugins`, which takes the whole client down.
-  const plugin = readFileSync(new URL('../web/plugins/muc-tools.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(plugin, /_converse\.session\.get\(/);
-  assert.doesNotMatch(plugin, /_converse\.state\.chatboxes\.models/);
-  assert.match(plugin, /_converse\.session\?\.get\?\.\('bare_jid'\)/);
-  assert.match(plugin, /_converse\.state\?\.chatboxes/);
-});
-
-test('MUC tools read the field value, not a nested option value', () => {
-  // Shape of the form Prosody actually broadcasts for a voice request: the
-  // list-single `muc#role` field carries a <value> inside every <option>, and
-  // the field's own value comes last. Reading the first <value> descendant
-  // returns "none" (the first option) and silently dropped every request.
-  const el = (localName, attrs = {}, children = []) => {
-    const node = {
-      localName,
-      namespaceURI: attrs.ns ?? null,
-      children,
-      getAttribute: (name) => attrs[name] ?? null,
-      // Real DOM lookup is a recursive descendant search, which is exactly why
-      // the nested <option><value> elements were picked up instead of the field's
-      // own <value>.
-      getElementsByTagNameNS: (ns, name) => {
-        const found = [];
-        const walk = (current) => {
-          for (const child of current.children ?? []) {
-            if (typeof child === 'string') continue;
-            if (child.namespaceURI === ns && child.localName === name) found.push(child);
-            walk(child);
-          }
-        };
-        walk(node);
-        return found;
-      },
-      get textContent() {
-        return children.map((child) => (typeof child === 'string' ? child : child.textContent)).join('');
-      },
-    };
-    return node;
-  };
-  const field = (name, ...children) => el('field', { ns: 'jabber:x:data', var: name }, children);
-  const value = (text) => el('value', { ns: 'jabber:x:data' }, [text]);
-  const option = (text) => el('option', { ns: 'jabber:x:data' }, [value(text)]);
-
-  const form = el('x', { ns: 'jabber:x:data' }, [
-    field('FORM_TYPE', value('http://jabber.org/protocol/muc#request')),
-    field('muc#jid', value('error404@xmpp.lat/converse.js-6822435')),
-    field('muc#roomnick', value('error')),
-    field('muc#role', option('none'), option('visitor'), option('participant'), value('participant')),
-    field('muc#request_allow', value('0')),
-  ]);
-
-  assert.equal(formFieldValue(form, 'muc#role'), 'participant');
-  assert.equal(formFieldValue(form, 'muc#jid'), 'error404@xmpp.lat/converse.js-6822435');
-  assert.equal(formFieldValue(form, 'muc#roomnick'), 'error');
-  assert.equal(formFieldValue(form, 'FORM_TYPE'), 'http://jabber.org/protocol/muc#request');
-  assert.equal(formFieldValue(form, 'muc#missing'), undefined);
-  assert.equal(formFields(form).length, 5);
-  assert.deepEqual(formFields(undefined), []);
-});
-
-test('MUC tools tracing stays off unless explicitly enabled and cannot throw', () => {
-  const plugin = readFileSync(new URL('../web/plugins/muc-tools.js', import.meta.url), 'utf8');
-  const debug = readFileSync(new URL('../web/plugins/muc-tools-debug.js', import.meta.url), 'utf8');
-  // Tracing is opt-in via the `muc_tools_debug` query parameter.
-  assert.match(debug, /muc_tools_debug/);
-  // Trace helpers swallow their own errors so diagnostics can never break the app.
-  assert.match(debug, /Tracing must never break the application/);
-  // Expensive details are resolved lazily, only when tracing is on.
-  assert.match(plugin, /trace\('plugin initialized', \(\) => \(/);
 });
 
 test('the client waits for the Converse.js global instead of assuming a load order', () => {

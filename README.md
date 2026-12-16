@@ -85,19 +85,6 @@ The web client also adds two local MUC tools:
 - **Channel directory** in the group-chat menu discovers public rooms from the configured Prosody MUC service.
 - **Request voice** appears when a visitor joins a moderated room; moderators receive an approval action using XEP-0045 data forms.
 
-Because Prosody renders `list-single` form fields with a `<value>` inside every `<option>`,
-the request form must be read with the field's own `<value>` child, not the first `<value>`
-descendant. `web/plugins/muc-tools-form.js` holds that rule so it stays unit tested.
-
-Both tools can be traced in the browser console by loading the chat with the
-`muc_tools_debug` query parameter:
-
-```
-https://<your-host>/?muc_tools_debug=1
-```
-
-Tracing is off by default, never logs credentials or message content, and cannot throw.
-
 To exercise the full local stack:
 
 ```bash
