@@ -5,7 +5,8 @@
 - [x] Closed Prosody in-band registration (`allow_registration = false`, `"register"` disabled).
 - [x] Internal-only authenticated provisioning module (`server/modules/mod_internal_provision.lua`) bound to `xmpp_net` with constant-time Bearer token check.
 - [x] Unused `/http-bind` (BOSH) and `/internal_provision/*` explicitly blocked (`404`) at Caddy.
-- [x] Configurable MAM retention via `MAM_RETENTION` (including `off` to disable server-side archiving).
+- [x] Privacy-first MAM setting: `MAM_RETENTION=off` by default, with explicit finite-duration opt-in if server-side history is required.
+- [x] Existing MAM and MUC archive stores purged; old encrypted backups replaced with a post-purge clean backup.
 - [x] Stateless `auth-bridge` (`POST /send-verification`, `POST /send-reset`, `POST /claim-handle`, `POST /rotate-password`) with `verifyIdToken(idToken, true)`, transactional Firestore handle locking + rollback, persistent Firestore email cooldowns, generic `200` reset responses, and optional Cloudflare Turnstile verification.
 - [x] Revocation/deletion sync script (`./scripts/xmpp-ctl.sh sync-revocations`) that deletes Prosody accounts, disconnects active sessions, and permanently tombstones `handles/{localpart}` as `status: "revoked"`. Scheduled every 10 minutes via `crontab`.
 - [x] Least-privilege `firestore.rules` (`users/{uid}` owner-read-only, `handles/*` and `rate_limits/*` deny-all).
@@ -17,7 +18,7 @@
 
 Kept here so they are not reintroduced.
 
-- [x] **Prosody image tag.** `prosodyim/prosody:latest` does not exist (published tags: `trunk`, `13.0`, `0.12`, `0.11`). Pinned to `13.0`. See `docs/auth-setup.md` §5.
+- [x] **Prosody image tag.** `prosodyim/prosody:latest` does not exist (published tags: `trunk`, `13.0`, `0.12`, `0.11`). Pinned to `13.0` in `docker-compose.yml`.
 - [x] **`cross_domain_websocket` is a no-op in Prosody 13.** It is only logged as deprecated and never enforced, which silently left WebSocket CORS unenforced. Replaced with `http_cors_override`.
 - [x] **`plugin_paths` pointed at a non-existent directory**, so the custom `internal_provision` module was never loaded by Prosody 13.
 - [x] **Firebase service account ownership.** `auth-bridge` runs as uid `1000` (`node`) while the host file was owned by the deploying user, so the container crash-looped with `EACCES`. The secret must be readable by uid `1000` and the container recreated afterwards.
@@ -49,7 +50,7 @@ Ordered by value per unit of effort.
 - [ ] **Dedicated upload origin** — move XEP-0363 file sharing from `https://<SITE_ADDRESS>/file_share/` to its own `https://upload.<domain>/` virtual host, so uploaded files are served from a separate origin (already sandboxed with `Content-Security-Policy: sandbox` and `Content-Disposition: attachment`, so this is defence-in-depth rather than a fix).
   *Note:* `upload.xmpp.lat` already resolves, but it is currently only an internal `Host:` header — nothing listens on 443 for it. Adding a real vhost means adding it to the Caddyfile and issuing a certificate for it.
 - [x] **DMARC reporting enabled** — `_dmarc.xmpp.lat` (and `_dmarc.send.xmpp.lat`) now publish `p=none` with `rua=`/`ruf=` pointing at `dmarc@dmarc.report`, so aggregate and forensic reports are collected. Previously there was no reporting at all, which is why the policy could not safely be raised.
-  - **Next: stage 2.** After ~2 weeks of reports showing every legitimate source passing DMARC, raise **both** records to `p=quarantine`, then `p=reject` a few weeks later. Exact values are in `docs/auth-setup.md` §6.
+  - **Next: stage 2.** After ~2 weeks of reports showing every legitimate source passing DMARC, raise **both** records to `p=quarantine`, then `p=reject` a few weeks later. Keep the exact records in the operator's private deployment runbook.
   - Both senders were checked and both already pass DMARC, so `p=quarantine` is safe to apply sooner if wanted: Resend via `resend._domainkey.xmpp.lat` (DKIM), and Private Email webmail via the apex SPF `include:spf.privateemail.com`.
   - **Do not** point `rua=` at an `@xmpp.lat` address unless that mailbox has actually been created — reports to a non-existent mailbox are discarded silently.
 - [ ] **Converse.js upgrade watch** — currently pinned to `14.0.1` (latest release; `14.0.0-beta.4` is the newest tag but a beta). Bump `CONVERSE_VERSION` **and** `CONVERSE_SHA512` in `scripts/fetch-converse.sh` together — the script verifies the checksum and refuses to install a mismatched tarball.
@@ -77,5 +78,5 @@ These need a human in a browser and cannot be automated from the VPS.
 - [ ] **Resend dashboard** — confirm `xmpp.lat` shows as **Verified** and that the **send-only** key is scoped to `xmpp.lat` only. The full-access ("onboarding") key used during setup should be **revoked**. Sending was verified working from `no-reply@xmpp.lat`; sending from any other domain returns `403`.
 - [ ] **Rotate the Google OAuth client secret** — querying `defaultSupportedIdpConfigs` returned the provider's `clientSecret` in plaintext. Rotate it at **Google Cloud Console → APIs & Services → Credentials**, then press **Save** on the Google provider in Firebase so the new value is stored. Deferred rather than urgent, but do it as part of a final hardening pass.
 - [ ] **Cloudflare Turnstile** — confirm the widget's hostname covers `xmpp.lat` and `www.xmpp.lat`. Turnstile is currently **enabled** in production (`turnstileEnabled: true`), so a misconfigured widget will block all verification and reset emails.
-- [ ] **Namecheap → Advanced DNS** — the records in `docs/auth-setup.md` §6 are live and verified. Optionally add `CAA` to restrict certificate issuance to the intended CAs.
+- [ ] **Namecheap → Advanced DNS** — the deployment DNS records are live and verified in the operator's private deployment runbook. Optionally add `CAA` to restrict certificate issuance to the intended CAs.
 - [ ] **First real signup** — the end-to-end flow was verified with a synthetic Firebase user. Do one real signup from a browser to confirm the Turnstile widget renders and the verification email arrives in a real inbox.

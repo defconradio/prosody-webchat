@@ -29,7 +29,7 @@ services:
       ADMIN_JID: admin@localhost
       WEB_ORIGIN: http://127.0.0.1:8080,http://localhost:8080
       ALLOW_S2S: "false"
-      MAM_RETENTION: "1w"
+      MAM_RETENTION: "off"
       PROSODY_ADMIN_TOKEN: ${PROSODY_ADMIN_TOKEN:-}
 
   auth-bridge:

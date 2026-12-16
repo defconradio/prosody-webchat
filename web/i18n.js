@@ -17,20 +17,29 @@ export const MESSAGES = {
     'a11y.controlsLabel': 'Accesibilidad, idioma y cuenta',
     'a11y.contrastOn': 'Alto contraste: Activo',
     'a11y.contrastOff': 'Alto contraste',
-    'a11y.contrastLabelOn': 'Desactivar modo de alto contraste para baja visi\u00f3n',
-    'a11y.contrastLabelOff': 'Activar modo de alto contraste para baja visi\u00f3n',
+    'a11y.contrastLabelOn': 'Alto contraste: Activo — Desactivar modo de alto contraste para baja visi\u00f3n',
+    'a11y.contrastLabelOff': 'Alto contraste — Activar modo de alto contraste para baja visi\u00f3n',
     'a11y.contrastAnnounceOn': 'Modo de alto contraste activado.',
     'a11y.contrastAnnounceOff': 'Modo de alto contraste desactivado.',
     'lang.switchText': 'EN',
-    'lang.switchLabel': 'Cambiar idioma a ingl\u00e9s',
+    'lang.switchLabel': 'EN — Cambiar idioma a ingl\u00e9s',
     'lang.switchedAnnouncement': 'Idioma cambiado a espa\u00f1ol.',
-    'nav.account': 'Cuenta / Registrarse',
-    'nav.accountLabel': 'Ir al portal de cuenta y registro XMPP',
-    'nav.converseLabel': 'Informaci\u00f3n y enlaces de Converse',
-    'nav.about': 'Acerca de',
-    'nav.github': 'GitHub',
-    'nav.documentation': 'Documentaci\u00f3n',
-    'nav.contact': 'Contacto',
+    'nav.account': 'Iniciar sesión',
+    'nav.accountLabel': 'Iniciar sesión — Ir al portal de cuenta y registro XMPP',
+    'converse.loginInfoLabel': 'Información sobre el inicio de sesión XMPP',
+    'welcome.title': 'Gracias por ayudar a construir xmpp.lat',
+    'welcome.message': 'Queremos extender un enorme agradecimiento a todas las personas que participaron y ayudaron a hacer posible www.xmpp.lat: un espacio de comunicación seguro creado para nuestra región. Esta iniciativa no habría sido posible sin el generoso apoyo de quienes colaboran con el proyecto:',
+    'welcome.bashrack': 'por donar la infraestructura VPS que aloja nuestros servicios.',
+    'welcome.defcon': 'por liderar el desarrollo de la plataforma.',
+    'welcome.defconradio': 'por su valiosa colaboración en privacidad y repositorios públicos.',
+    'welcome.status': 'Estamos ajustando y adaptando el servidor para mejorar sus controles de privacidad y seguridad. Gracias por formar parte de esta comunidad y ayudarnos a construir un entorno digital más seguro.',
+    'welcome.privacyTitle': 'Privacidad del servidor (WIP)',
+    'welcome.privacyBody': 'El servidor no conserva archivos de mensajes mediante MAM. Prosody aún procesa cada mensaje para entregarlo y puede ver metadatos: JID, fechas, participantes, salas, tamaño de archivos y dirección IP de conexión. OMEMO cifra el contenido de extremo a extremo; sin OMEMO, el operador del servidor puede leer el contenido mientras procesa el mensaje. La cola sin conexión solo conserva mensajes temporalmente hasta su entrega.',
+    'welcome.donationTitle': 'Apoya el proyecto',
+    'welcome.donationHint': 'Escanea o usa la dirección Bitcoin:',
+    'welcome.donationQrAlt': 'Código QR para donar Bitcoin a xmpp.lat',
+    'welcome.donationLinkLabel': 'Donar Bitcoin a xmpp.lat',
+    'welcome.closeLabel': 'Cerrar aviso de bienvenida',
     'noscript.heading': 'Se requiere JavaScript',
     'noscript.body': 'Activa JavaScript en tu navegador para conectarte al servidor XMPP con Converse.js.',
     'notice.defaultHeading': 'Estado del cliente XMPP',
@@ -51,7 +60,7 @@ export const MESSAGES = {
     'account.configMissingMid': ' bajo ',
     'account.configMissingMid2': ' y aseg\u00farate de que ',
     'account.configMissingSuffix': ' est\u00e9 en ejecuci\u00f3n. Consulta ',
-    'account.configMissingEnd': ' para ver la lista completa.',
+    'account.configMissingEnd': ' y la configuración de despliegue privada para completar la lista.',
     'account.tabsLabel': 'Modo de acceso a la cuenta',
     'account.tabSignIn': 'Iniciar sesi\u00f3n',
     'account.tabSignUp': 'Crear cuenta',
@@ -136,20 +145,29 @@ export const MESSAGES = {
     'a11y.controlsLabel': 'Accessibility, language, and account',
     'a11y.contrastOn': 'High contrast: On',
     'a11y.contrastOff': 'High contrast',
-    'a11y.contrastLabelOn': 'Turn off high-contrast mode for low vision',
-    'a11y.contrastLabelOff': 'Turn on high-contrast mode for low vision',
+    'a11y.contrastLabelOn': 'High contrast: On — Turn off high-contrast mode for low vision',
+    'a11y.contrastLabelOff': 'High contrast — Turn on high-contrast mode for low vision',
     'a11y.contrastAnnounceOn': 'High-contrast mode enabled.',
     'a11y.contrastAnnounceOff': 'High-contrast mode disabled.',
     'lang.switchText': 'ES',
-    'lang.switchLabel': 'Switch language to Spanish',
+    'lang.switchLabel': 'ES — Switch language to Spanish',
     'lang.switchedAnnouncement': 'Language switched to English.',
-    'nav.account': 'Account / Sign up',
-    'nav.accountLabel': 'Open XMPP account and registration portal',
-    'nav.converseLabel': 'Converse information and links',
-    'nav.about': 'About',
-    'nav.github': 'GitHub',
-    'nav.documentation': 'Documentation',
-    'nav.contact': 'Contact',
+    'nav.account': 'Log in',
+    'nav.accountLabel': 'Log in — Open XMPP account and registration portal',
+    'converse.loginInfoLabel': 'XMPP sign-in information',
+    'welcome.title': 'Thank you for helping build xmpp.lat',
+    'welcome.message': 'We want to extend a huge thank you to everyone who participated and helped make www.xmpp.lat possible—a secure communication space built for our region. This initiative would not have been possible without the generous support of our collaborators:',
+    'welcome.bashrack': 'for donating the VPS infrastructure to host our services.',
+    'welcome.defcon': 'for leading the development of the platform.',
+    'welcome.defconradio': 'for their valuable collaboration on privacy and public repositories.',
+    'welcome.status': 'We are currently fine-tuning and adapting the server to improve its privacy and security controls. Thank you for being part of this community and helping us build a safer digital space.',
+    'welcome.privacyTitle': 'Server privacy (WIP)',
+    'welcome.privacyBody': 'The server does not retain message archives through MAM. Prosody still processes every message for delivery and can see metadata: JIDs, timestamps, participants, rooms, file sizes, and connection IP address. OMEMO encrypts message content end to end; without OMEMO, the server operator can read the content while processing it. Offline queues keep messages only temporarily until delivery.',
+    'welcome.donationTitle': 'Support the project',
+    'welcome.donationHint': 'Scan or use the Bitcoin address:',
+    'welcome.donationQrAlt': 'QR code for donating Bitcoin to xmpp.lat',
+    'welcome.donationLinkLabel': 'Donate Bitcoin to xmpp.lat',
+    'welcome.closeLabel': 'Close welcome notice',
     'noscript.heading': 'JavaScript required',
     'noscript.body': 'Enable JavaScript in your browser to connect to the XMPP server with Converse.js.',
     'notice.defaultHeading': 'XMPP client status',
@@ -170,7 +188,7 @@ export const MESSAGES = {
     'account.configMissingMid': ' under ',
     'account.configMissingMid2': ' and ensure ',
     'account.configMissingSuffix': ' is running. See ',
-    'account.configMissingEnd': ' for the full checklist.',
+    'account.configMissingEnd': ' and the private deployment configuration to complete the checklist.',
     'account.tabsLabel': 'Account access mode',
     'account.tabSignIn': 'Sign in',
     'account.tabSignUp': 'Create account',
@@ -252,11 +270,25 @@ export const INDEX_BINDINGS = [
   { selector: 'meta[name="description"]', attrs: { content: 'meta.indexDescription' } },
   { selector: '.skip-link', text: 'skip.main' },
   { selector: '#mainHeading', text: 'chat.heading' },
-  { selector: '.cat-header', attrs: { 'aria-label': 'cat.headerLabel' } },
+  { selector: '.cat-banner', attrs: { 'aria-label': 'cat.headerLabel' } },
   { selector: '.cat-tagline', text: 'cat.tagline' },
   { selector: '.top-actions', attrs: { 'aria-label': 'a11y.controlsLabel' } },
   { selector: '#langToggleBtn', text: 'lang.switchText', attrs: { 'aria-label': 'lang.switchLabel' } },
-  { selector: '#accountLink', text: 'nav.account', attrs: { 'aria-label': 'nav.accountLabel' } },
+  { selector: '#accountLink [data-control-label="account"]', text: 'nav.account' },
+  { selector: '#accountLink', attrs: { 'aria-label': 'nav.accountLabel' } },
+  { selector: '#welcomeTitle', text: 'welcome.title' },
+  { selector: '#welcomeMessage', text: 'welcome.message' },
+  { selector: '#welcomeBashrack', text: 'welcome.bashrack' },
+  { selector: '#welcomeDefcon', text: 'welcome.defcon' },
+  { selector: '#welcomeDefconradio', text: 'welcome.defconradio' },
+  { selector: '#welcomeStatus', text: 'welcome.status' },
+  { selector: '#welcomePrivacyTitle', text: 'welcome.privacyTitle' },
+  { selector: '#welcomePrivacyBody', text: 'welcome.privacyBody' },
+  { selector: '#donationTitle', text: 'welcome.donationTitle' },
+  { selector: '#donationHint', text: 'welcome.donationHint' },
+  { selector: '#donationQr', attrs: { alt: 'welcome.donationQrAlt' } },
+  { selector: '.donation-qr-link', attrs: { 'aria-label': 'welcome.donationLinkLabel' } },
+  { selector: '#dismissWelcomeBtn', attrs: { 'aria-label': 'welcome.closeLabel' } },
 ];
 
 export const ACCOUNT_BINDINGS = [
@@ -435,40 +467,6 @@ export function applyBindings(doc, bindings, locale, warnMissing) {
   }
 }
 
-const CONVERSE_NAV_KEYS = new Map([
-  ['about', 'nav.about'],
-  ['acerca de', 'nav.about'],
-  ['github', 'nav.github'],
-  ['documentation', 'nav.documentation'],
-  ['documentación', 'nav.documentation'],
-  ['contact', 'nav.contact'],
-  ['contacto', 'nav.contact'],
-]);
-
-export function localizeConverseNavbar(doc, locale = DEFAULT_LOCALE) {
-  const navbar = doc?.querySelector?.('converse-controlbox-navbar');
-  if (!navbar) return false;
-  const nav = navbar.querySelector('nav');
-  if (nav) {
-    const label = translate('nav.converseLabel', locale);
-    if (nav.getAttribute('aria-label') !== label) {
-      nav.setAttribute('aria-label', label);
-    }
-  }
-  const links = navbar.querySelectorAll('a.nav-link');
-  for (const link of links) {
-    const raw = (link.dataset.i18nNavKey || link.textContent || '').trim().toLowerCase();
-    const key = CONVERSE_NAV_KEYS.get(raw) || link.dataset.i18nNavKey;
-    if (!key) continue;
-    link.dataset.i18nNavKey = key;
-    const translated = translate(key, locale);
-    if (link.textContent.trim() !== translated) {
-      link.textContent = translated;
-    }
-  }
-  return true;
-}
-
 export function initI18n(win = window, doc = document, options = {}) {
   const bindings = Array.isArray(options.bindings) ? options.bindings : INDEX_BINDINGS;
   const state = { locale: DEFAULT_LOCALE };
@@ -603,8 +601,11 @@ export function initContrastToggle(win = window, doc = document, { button, annou
     }
     if (button) {
       button.setAttribute('aria-pressed', String(isHigh));
-      button.textContent = t(isHigh ? 'a11y.contrastOn' : 'a11y.contrastOff');
       button.setAttribute('aria-label', t(isHigh ? 'a11y.contrastLabelOn' : 'a11y.contrastLabelOff'));
+      const label = button.querySelector('[data-control-label="contrast"]');
+      if (label) {
+        label.textContent = t(isHigh ? 'a11y.contrastOn' : 'a11y.contrastOff');
+      }
     }
     if (announce && announcer) {
       announcer.textContent = t(isHigh ? 'a11y.contrastAnnounceOn' : 'a11y.contrastAnnounceOff');

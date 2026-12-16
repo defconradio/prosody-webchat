@@ -10,7 +10,6 @@ import {
   findMismatchedMessageKeys,
   findMissingBindingKeys,
   interpolate,
-  localizeConverseNavbar,
   normalizeContrast,
   normalizeLocale,
   resolveContrastPreference,
@@ -70,8 +69,8 @@ test('locale preference resolution honors query param, storage, browser language
   assert.equal(normalizeLocale('es-419'), 'es');
   assert.equal(normalizeLocale('pt-BR'), null);
   assert.equal(interpolate('Error ({status})', { status: 429 }), 'Error (429)');
-  assert.equal(translate('nav.account', 'es'), 'Cuenta / Registrarse');
-  assert.equal(translate('nav.account', 'en'), 'Account / Sign up');
+  assert.equal(translate('nav.account', 'es'), 'Iniciar sesión');
+  assert.equal(translate('nav.account', 'en'), 'Log in');
 });
 
 test('contrast preference resolution supports persisted choice and prefers-contrast fallback', () => {
@@ -93,54 +92,4 @@ test('contrast preference resolution supports persisted choice and prefers-contr
     contrast: 'default',
     shouldPersist: false,
   });
-});
-
-test('localizeConverseNavbar translates Converse controlbox links in Spanish and English', () => {
-  const createLink = (label) => {
-    let text = label;
-    return {
-      dataset: {},
-      get textContent() {
-        return text;
-      },
-      set textContent(v) {
-        text = v;
-      },
-    };
-  };
-
-  const links = [
-    createLink('About'),
-    createLink('Github'),
-    createLink('Documentation'),
-    createLink('Contact'),
-  ];
-  const navAttrs = {};
-  const nav = {
-    getAttribute: (name) => navAttrs[name] ?? null,
-    setAttribute: (name, value) => {
-      navAttrs[name] = value;
-    },
-  };
-  const navbar = {
-    querySelector: (sel) => (sel === 'nav' ? nav : null),
-    querySelectorAll: (sel) => (sel === 'a.nav-link' ? links : []),
-  };
-  const fakeDoc = {
-    querySelector: (sel) => (sel === 'converse-controlbox-navbar' ? navbar : null),
-  };
-
-  assert.equal(localizeConverseNavbar(fakeDoc, 'es'), true);
-  assert.deepEqual(
-    links.map((l) => l.textContent),
-    ['Acerca de', 'GitHub', 'Documentación', 'Contacto']
-  );
-  assert.equal(nav.getAttribute('aria-label'), MESSAGES.es['nav.converseLabel']);
-
-  assert.equal(localizeConverseNavbar(fakeDoc, 'en'), true);
-  assert.deepEqual(
-    links.map((l) => l.textContent),
-    ['About', 'GitHub', 'Documentation', 'Contact']
-  );
-  assert.equal(nav.getAttribute('aria-label'), MESSAGES.en['nav.converseLabel']);
 });
