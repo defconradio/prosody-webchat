@@ -121,7 +121,7 @@ body.converse-authenticated .app-main > converse-root {
 }
 
 @media (min-width: 768px) {
-  .conversejs converse-chats.converse-embedded #controlbox .box-flyout {
+  .conversejs converse-chats.converse-embedded #controlbox:not(.logged-out) .box-flyout {
     left: 0;
     width: 20rem !important;
     min-width: 20rem !important;
