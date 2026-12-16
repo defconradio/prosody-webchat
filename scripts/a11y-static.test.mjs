@@ -101,6 +101,25 @@ test('the Converse navbar is hidden and stylesheets enforce focus, reduced motio
   );
 });
 
+test('authenticated mobile chat clears the fixed header and gives the active chat a viewport height', () => {
+  const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  assert.match(
+    css,
+    /body\.converse-authenticated \.app-main\s*\{\s*padding-top:\s*calc\(4\.25rem \+ env\(safe-area-inset-top\)\);/,
+    'authenticated chat must reserve space below the mobile header'
+  );
+  assert.match(
+    css,
+    /body\.converse-authenticated \.app-main > converse-root\s*\{\s*min-height:\s*calc\(100svh[\s\S]*?height:\s*calc\(100svh/,
+    'authenticated chat root must fill the remaining mobile viewport'
+  );
+  assert.match(
+    css,
+    /\.conversejs converse-chats\.converse-embedded > \.chatbox:not\(#controlbox\)\s*\{[^}]*top:\s*0 !important;[^}]*bottom:\s*0 !important;[^}]*height:\s*100% !important;/s,
+    'active mobile chatbox must have a nonzero height'
+  );
+});
+
 test('web client JavaScript never writes raw innerHTML', () => {
   const jsFiles = [
     new URL('../web/i18n.js', import.meta.url),
