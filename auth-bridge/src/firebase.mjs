@@ -26,9 +26,37 @@ export function initFirebase(serviceAccountPath) {
     async update(collection, id, data) {
       await firestore.collection(collection).doc(id).update(data);
     },
+    async set(collection, id, data) {
+      await firestore.collection(collection).doc(id).set(data);
+    },
+    async delete(collection, id) {
+      await firestore.collection(collection).doc(id).delete();
+    },
     async listActiveUsers() {
       const snap = await firestore.collection('users').where('status', '==', 'active').get();
       return snap.docs.map((doc) => doc.data());
+    },
+    async listPendingErasureJobs(requestedBefore) {
+      const snap = await firestore.collection('erasure_jobs').where('status', '==', 'pending').get();
+      return snap.docs
+        .map((doc) => ({ id: doc.id, ...doc.data() }))
+        .filter((job) => !requestedBefore || job.requestedAt <= requestedBefore);
+    },
+    async listErasingJobs() {
+      const snap = await firestore.collection('erasure_jobs').where('status', '==', 'erasing').get();
+      return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    },
+    async completeErasureJobs(requestedBefore) {
+      const jobs = await this.listPendingErasureJobs(requestedBefore);
+      if (jobs.length === 0) return 0;
+      for (let offset = 0; offset < jobs.length; offset += 500) {
+        const batch = firestore.batch();
+        for (const job of jobs.slice(offset, offset + 500)) {
+          batch.delete(firestore.collection('erasure_jobs').doc(job.id));
+        }
+        await batch.commit();
+      }
+      return jobs.length;
     },
     async runTransaction(fn) {
       return firestore.runTransaction(async (tx) => {

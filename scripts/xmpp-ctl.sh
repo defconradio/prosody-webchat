@@ -45,6 +45,31 @@ case "$CMD" in
     # remaining arguments (e.g. --dry-run) are passed straight through.
     docker compose exec -T auth-bridge node src/sync-revocations.mjs "$@"
     ;;
+  purge-erasure-backups)
+    exec 9>/tmp/prosody-webchat-backup.lock
+    if ! flock -n 9; then
+      echo "Another backup-erasure run is already in progress."
+      exit 0
+    fi
+    cutoff="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    pending="$(docker compose exec -T auth-bridge node src/sync-erasure-backups.mjs --count --cutoff "$cutoff" | tr -d '\r')"
+    if [[ ! "$pending" =~ ^[0-9]+$ ]]; then
+      echo "Error: invalid erasure-job count from auth-bridge" >&2
+      exit 1
+    fi
+    if [[ "$pending" -eq 0 ]]; then
+      echo "No pending account erasures."
+      exit 0
+    fi
+    echo "Pending account erasure detected; creating a post-erasure backup and expiring older backups."
+    BACKUP_LOCK_HELD=1 BACKUP_RETENTION=1 ./scripts/backup.sh backup
+    completed="$(docker compose exec -T auth-bridge node src/sync-erasure-backups.mjs --complete --cutoff "$cutoff" | tr -d '\r')"
+    if [[ ! "$completed" =~ ^[0-9]+$ || "$completed" -lt 1 ]]; then
+      echo "Error: post-erasure backups were replaced, but erasure jobs were not completed" >&2
+      exit 1
+    fi
+    echo "Backup cleanup complete."
+    ;;
   status)
     docker compose ps
     ;;
@@ -61,6 +86,7 @@ Commands:
   deluser <user@domain>     Remove an XMPP user
   sync-certs <domain>       Copy Caddy TLS cert/key to Prosody for port 5222 native clients
   sync-revocations [--dry-run]  Disable/delete disabled or deleted Firebase users in Prosody
+  purge-erasure-backups          Replace old backups after a completed account erasure
   status                    Show running containers
   logs [service]            Follow container logs (caddy or prosody)
 USAGE

@@ -1,10 +1,13 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   reload,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -46,6 +49,16 @@ const googleBtn = el('googleBtn');
 const resetForm = el('resetForm');
 const resetEmailInput = el('resetEmailInput');
 const signOutBtn = el('signOutBtn');
+const deleteAccountBtn = el('deleteAccountBtn');
+const deleteAccountDialog = el('deleteAccountDialog');
+const deleteAccountForm = el('deleteAccountForm');
+const cancelDeleteBtn = el('cancelDeleteBtn');
+const confirmDeleteBtn = el('confirmDeleteBtn');
+const deleteAccountPassword = el('deleteAccountPassword');
+const deletePasswordField = el('deletePasswordField');
+const deleteConfirmJid = el('deleteConfirmJid');
+const deleteJidField = el('deleteJidField');
+const deleteConfirmCheckbox = el('deleteConfirmCheckbox');
 const sendVerifyBtn = el('sendVerifyBtn');
 const refreshVerifyBtn = el('refreshVerifyBtn');
 const claimForm = el('claimForm');
@@ -72,6 +85,7 @@ let mode = 'signin';
 let turnstileWidgets = { reset: null, verify: null };
 let turnstileTokens = { reset: '', verify: '' };
 let pendingHandoff = null;
+let currentUserJid = '';
 let lastBannerState = null;
 
 function setBanner(message, kind = 'ok', i18nKey = null, i18nVars = null) {
@@ -243,6 +257,7 @@ if (!hasFirebaseConfig(cfg.firebase)) {
 
   async function renderUserState(user) {
     hideAllPanels();
+    currentUserJid = '';
     if (!user) {
       signedOutSection.hidden = false;
       clearSecret();
@@ -265,12 +280,15 @@ if (!hasFirebaseConfig(cfg.firebase)) {
       }
       const data = snap.data();
       if (data.status === 'active') {
+        currentUserJid = data.jid;
         activeJid.textContent = data.jid;
         activeSection.hidden = false;
       } else if (data.status === 'pending') {
+        currentUserJid = data.jid || '';
         pendingJid.textContent = data.jid || '';
         pendingSection.hidden = false;
       } else {
+        currentUserJid = data.jid || '';
         revokedJid.textContent = data.jid || '';
         revokedSection.hidden = false;
         clearSecret();
@@ -365,6 +383,82 @@ if (!hasFirebaseConfig(cfg.firebase)) {
     clearSecret();
     setBanner('');
     await signOut(auth);
+  });
+
+  deleteAccountBtn.addEventListener('click', () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    deleteAccountForm.reset();
+    deleteJidField.hidden = !currentUserJid;
+    deleteConfirmJid.required = Boolean(currentUserJid);
+    deleteConfirmJid.placeholder = currentUserJid;
+    const usesPassword = user.providerData.some((provider) => provider.providerId === 'password');
+    deletePasswordField.hidden = !usesPassword;
+    deleteAccountPassword.required = usesPassword;
+    deleteAccountDialog.showModal();
+  });
+
+  cancelDeleteBtn.addEventListener('click', () => {
+    deleteAccountDialog.close();
+  });
+
+  deleteAccountDialog.addEventListener('close', () => {
+    deleteAccountPassword.value = '';
+    deleteAccountForm.reset();
+  });
+
+  deleteAccountDialog.addEventListener('cancel', () => {
+    deleteAccountPassword.value = '';
+  });
+
+  deleteAccountForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const user = auth.currentUser;
+    if (!user) return;
+    setBanner('');
+
+    if (!deleteConfirmCheckbox.checked) {
+      setTranslatedBanner('account.errDeleteConfirmation', 'error');
+      return;
+    }
+    if (currentUserJid && deleteConfirmJid.value.trim() !== currentUserJid) {
+      setTranslatedBanner('account.errDeleteJidMismatch', 'error');
+      return;
+    }
+
+    confirmDeleteBtn.disabled = true;
+    try {
+      const usesPassword = user.providerData.some((provider) => provider.providerId === 'password');
+      if (usesPassword) {
+        const password = deleteAccountPassword.value;
+        if (!password || !user.email) {
+          setTranslatedBanner('account.errDeleteReauth', 'error');
+          return;
+        }
+        const credential = EmailAuthProvider.credential(user.email, password);
+        await reauthenticateWithCredential(user, credential);
+      } else {
+        await reauthenticateWithPopup(user, googleProvider);
+      }
+
+      const idToken = await user.getIdToken(true);
+      await callBridge(bridgeUrl, '/delete-account', {
+        idToken,
+        body: {
+          confirmation: 'ERASE',
+          confirmJid: currentUserJid || '',
+        },
+      });
+      clearSecret();
+      deleteAccountDialog.close();
+      await signOut(auth);
+      setTranslatedBanner('account.msgAccountDeleted', 'ok');
+    } catch (err) {
+      setBanner(friendlyAuthError(err), 'error');
+    } finally {
+      confirmDeleteBtn.disabled = false;
+      deleteAccountPassword.value = '';
+    }
   });
 
   sendVerifyBtn.addEventListener('click', async () => {

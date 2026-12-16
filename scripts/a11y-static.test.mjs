@@ -52,6 +52,11 @@ test('HTML entrypoints have valid Spanish default language, single h1, skip link
     assert.match(html, /id="contrastToggleBtn"/i, `${page.name}: missing high-contrast toggle button`);
     assert.match(html, /id="langToggleBtn"/i, `${page.name}: missing language toggle button`);
   }
+
+  const accountHtml = readFileSync(new URL('../web/account/index.html', import.meta.url), 'utf8');
+  assert.match(accountHtml, /<dialog\b[^>]*id="deleteAccountDialog"[^>]*aria-labelledby="deleteAccountTitle"/i);
+  assert.match(accountHtml, /id="deleteConfirmCheckbox"[^>]*type="checkbox"/i);
+  assert.match(accountHtml, /id="confirmDeleteBtn"[^>]*class="btn btn-danger"/i);
 });
 
 test('the Converse navbar is hidden and stylesheets enforce focus, reduced motion, and high contrast', () => {

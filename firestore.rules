@@ -18,6 +18,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Erasure completion jobs are backend-only.
+    match /erasure_jobs/{uidHash} {
+      allow read, write: if false;
+    }
+
     // Default deny everything else.
     match /{document=**} {
       allow read, write: if false;

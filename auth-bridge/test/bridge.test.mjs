@@ -14,6 +14,7 @@ function createFakeDb() {
     ['users', new Map()],
     ['handles', new Map()],
     ['rate_limits', new Map()],
+    ['erasure_jobs', new Map()],
   ]);
   const getTable = (name) => {
     if (!tables.has(name)) tables.set(name, new Map());
@@ -32,8 +33,32 @@ function createFakeDb() {
       if (!cur) throw new Error(`Missing doc ${col}/${id}`);
       table.set(id, { ...cur, ...clone(patch) });
     },
+    async set(col, id, data) {
+      getTable(col).set(id, clone(data));
+    },
     async listActiveUsers() {
       return [...getTable('users').values()].filter((u) => u.status === 'active').map(clone);
+    },
+    async listPendingErasureJobs(requestedBefore) {
+      return [...getTable('erasure_jobs').entries()]
+        .filter(([, job]) => job.status === 'pending')
+        .filter(([, job]) => !requestedBefore || job.requestedAt <= requestedBefore)
+        .map(([id, job]) => ({ id, ...clone(job) }));
+    },
+    async listErasingJobs() {
+      return [...getTable('erasure_jobs').entries()]
+        .filter(([, job]) => job.status === 'erasing')
+        .map(([id, job]) => ({ id, ...clone(job) }));
+    },
+    async completeErasureJobs(requestedBefore) {
+      const jobs = getTable('erasure_jobs');
+      let count = 0;
+      for (const [id, job] of jobs) {
+        if (job.status !== 'pending' || (requestedBefore && job.requestedAt > requestedBefore)) continue;
+        jobs.delete(id);
+        count += 1;
+      }
+      return count;
     },
     async runTransaction(fn) {
       const staged = [];
@@ -70,6 +95,7 @@ function createFakeDb() {
 function makeHarness({
   tokens = {},
   firebaseUsers = {},
+  authOverrides = {},
   prosodyOverrides = {},
   turnstileEnabled = false,
   turnstileResult = true,
@@ -80,6 +106,7 @@ function makeHarness({
   const sentEmails = [];
   const prosodyUsers = new Map();
   const deletedUsers = [];
+  const deletedAuthUsers = [];
   const verifyCalls = [];
 
   const auth = {
@@ -96,6 +123,15 @@ function makeHarness({
       }
       return firebaseUsers[uid];
     },
+    async deleteUser(uid) {
+      if (!firebaseUsers[uid]) {
+        const err = new Error('not found');
+        err.code = 'auth/user-not-found';
+        throw err;
+      }
+      deletedAuthUsers.push(uid);
+      delete firebaseUsers[uid];
+    },
     async generateEmailVerificationLink(email) {
       return `https://example.firebaseapp.com/__/auth/action?mode=verifyEmail&email=${encodeURIComponent(email)}`;
     },
@@ -108,6 +144,7 @@ function makeHarness({
       }
       return `https://example.firebaseapp.com/__/auth/action?mode=resetPassword&email=${encodeURIComponent(email)}`;
     },
+    ...authOverrides,
   };
 
   const prosody = {
@@ -174,6 +211,7 @@ function makeHarness({
     sentEmails,
     prosodyUsers,
     deletedUsers,
+    deletedAuthUsers,
     verifyCalls,
     advanceMs: (ms) => {
       now += ms;
@@ -346,6 +384,195 @@ test('rotatePassword requires email_verified and updates active user password wi
   const userDoc = await db.get('users', 'u1');
   assert.equal(typeof userDoc.passwordRotatedAt, 'string');
   assert.equal('xmppPassword' in userDoc, false);
+});
+
+test('deleteAccount requires a recent login, purges Prosody, minimizes the tombstone, and deletes Auth', async () => {
+  const nowSeconds = 1_700_000_000;
+  const { service, db, deletedUsers, deletedAuthUsers, prosodyUsers } = makeHarness({
+    startNow: nowSeconds * 1000,
+    tokens: {
+      fresh: {
+        uid: 'u1',
+        email: 'alice@example.com',
+        email_verified: true,
+        auth_time: nowSeconds,
+      },
+      stale: {
+        uid: 'u2',
+        email: 'stale@example.com',
+        email_verified: true,
+        auth_time: nowSeconds - 301,
+      },
+    },
+    firebaseUsers: {
+      u1: { uid: 'u1', email: 'alice@example.com', disabled: false },
+      u2: { uid: 'u2', email: 'stale@example.com', disabled: false },
+    },
+  });
+
+  await service.claimHandle({ idToken: 'fresh', handle: 'alice', remoteIp: '1.1.1.1' });
+  prosodyUsers.set('stale', 'existing');
+  await db.runTransaction(async (tx) => {
+    tx.set('users', 'u2', {
+      uid: 'u2',
+      localpart: 'stale',
+      jid: 'stale@chat.example.com',
+      status: 'active',
+    });
+    tx.set('handles', 'stale', {
+      uid: 'u2',
+      localpart: 'stale',
+      jid: 'stale@chat.example.com',
+      status: 'active',
+    });
+  });
+
+  await assert.rejects(
+    () =>
+      service.deleteAccount({
+        idToken: 'stale',
+        confirmation: 'ERASE',
+        confirmJid: 'stale@chat.example.com',
+        remoteIp: '1.1.1.1',
+      }),
+    (err) => err instanceof HttpError && err.status === 401
+  );
+  assert.equal(prosodyUsers.has('stale'), true);
+
+  await assert.rejects(
+    () =>
+      service.deleteAccount({
+        idToken: 'fresh',
+        confirmation: 'erase',
+        confirmJid: 'alice@chat.example.com',
+        remoteIp: '1.1.1.1',
+      }),
+    (err) => err instanceof HttpError && err.status === 400
+  );
+
+  const result = await service.deleteAccount({
+    idToken: 'fresh',
+    confirmation: 'ERASE',
+    confirmJid: 'alice@chat.example.com',
+    remoteIp: '1.1.1.1',
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.backupErasurePending, true);
+  assert.deepEqual(deletedUsers, ['alice']);
+  assert.deepEqual(deletedAuthUsers, ['u1']);
+  assert.equal(await db.get('users', 'u1'), null);
+  assert.equal(prosodyUsers.has('alice'), false);
+
+  const tombstone = await db.get('handles', 'alice');
+  assert.equal(tombstone.status, 'revoked');
+  assert.equal(tombstone.revokedReason, 'user_erased');
+  assert.equal(tombstone.jid, 'alice@chat.example.com');
+  assert.equal('uid' in tombstone, false);
+  assert.equal('email' in tombstone, false);
+
+  const beforeRequest = new Date(nowSeconds * 1000 - 1).toISOString();
+  assert.equal((await db.listPendingErasureJobs(beforeRequest)).length, 0);
+  assert.equal(await db.completeErasureJobs(beforeRequest), 0);
+  assert.equal((await db.listPendingErasureJobs()).length, 1);
+
+  // A token minted before deletion may still exist briefly, but the durable
+  // erasure marker prevents recreating or claiming a different handle.
+  await assert.rejects(
+    () =>
+      service.claimHandle({
+        idToken: 'fresh',
+        handle: 'replacement',
+        remoteIp: '1.1.1.1',
+      }),
+    (err) =>
+      err instanceof HttpError &&
+      err.status === 409 &&
+      err.message.includes('permanently deleted')
+  );
+  assert.equal(await db.completeErasureJobs(new Date(nowSeconds * 1000).toISOString()), 1);
+  assert.equal((await db.listPendingErasureJobs()).length, 0);
+});
+
+test('deleteAccount can erase a Firebase-only account with no claimed XMPP handle', async () => {
+  const nowSeconds = 1_700_000_000;
+  const { service, db, deletedUsers, deletedAuthUsers } = makeHarness({
+    startNow: nowSeconds * 1000,
+    tokens: {
+      fresh: {
+        uid: 'u1',
+        email: 'web-only@example.com',
+        email_verified: false,
+        auth_time: nowSeconds,
+      },
+    },
+    firebaseUsers: {
+      u1: { uid: 'u1', email: 'web-only@example.com', disabled: false },
+    },
+  });
+
+  const result = await service.deleteAccount({
+    idToken: 'fresh',
+    confirmation: 'ERASE',
+    confirmJid: '',
+    remoteIp: '1.1.1.1',
+  });
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(deletedUsers, []);
+  assert.deepEqual(deletedAuthUsers, ['u1']);
+  assert.equal(await db.get('users', 'u1'), null);
+  assert.equal((await db.listPendingErasureJobs()).length, 1);
+});
+
+test('deleteAccount keeps a blocking marker if Firebase deletion fails after live data purge', async () => {
+  const nowSeconds = 1_700_000_000;
+  const { service, db } = makeHarness({
+    startNow: nowSeconds * 1000,
+    tokens: {
+      fresh: {
+        uid: 'u1',
+        email: 'alice@example.com',
+        email_verified: true,
+        auth_time: nowSeconds,
+      },
+    },
+    firebaseUsers: {
+      u1: { uid: 'u1', email: 'alice@example.com', disabled: false },
+    },
+    authOverrides: {
+      async deleteUser() {
+        const err = new Error('firebase unavailable');
+        err.code = 'app/internal-error';
+        throw err;
+      },
+    },
+  });
+  await service.claimHandle({ idToken: 'fresh', handle: 'alice', remoteIp: '1.1.1.1' });
+
+  await assert.rejects(
+    () =>
+      service.deleteAccount({
+        idToken: 'fresh',
+        confirmation: 'ERASE',
+        confirmJid: 'alice@chat.example.com',
+        remoteIp: '1.1.1.1',
+      }),
+    (err) => err instanceof HttpError && err.status === 502
+  );
+
+  assert.equal(await db.get('users', 'u1'), null);
+  assert.equal((await db.listPendingErasureJobs()).length, 0);
+  assert.equal((await db.listErasingJobs()).length, 1);
+  await assert.rejects(
+    () =>
+      service.claimHandle({
+        idToken: 'fresh',
+        handle: 'replacement',
+        remoteIp: '1.1.1.1',
+      }),
+    (err) => err instanceof HttpError && err.status === 409
+  );
 });
 
 test('sendReset returns generic 200 for unknown emails and enforces Turnstile when enabled', async () => {

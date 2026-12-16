@@ -104,7 +104,10 @@
 
     <section id="signedInBar" class="account-bar" hidden>
       <span id="signedInEmail" class="mono"></span>
-      <button id="signOutBtn" type="button" class="btn btn-quiet">Cerrar sesión</button>
+      <div class="actions">
+        <button id="deleteAccountBtn" type="button" class="btn btn-danger-quiet" data-i18n="account.deleteBtn">Eliminar mi cuenta</button>
+        <button id="signOutBtn" type="button" class="btn btn-quiet">Cerrar sesión</button>
+      </div>
     </section>
 
     <section id="verifySection" class="card stack" hidden>
@@ -199,6 +202,38 @@
       </div>
     </section>
   </main>
+
+  <dialog id="deleteAccountDialog" class="delete-dialog" aria-labelledby="deleteAccountTitle">
+    <form id="deleteAccountForm" class="stack" method="dialog" novalidate>
+      <h2 id="deleteAccountTitle" data-i18n="account.deleteTitle">Eliminar permanentemente tu cuenta</h2>
+      <p class="warning-text" data-i18n="account.deleteWarning">
+        Se eliminará tu cuenta web, tu cuenta XMPP y todos sus datos de servidor. Tu identificador XMPP quedará permanentemente reservado y no podrá reutilizarse.
+      </p>
+      <p class="hint" data-i18n="account.deleteBackupNote">
+        Las copias antiguas cifradas se retirarán mediante el siguiente ciclo de limpieza de respaldos. No se conservará una copia activa de tu cuenta.
+      </p>
+
+      <label id="deletePasswordField" class="field">
+        <span data-i18n="account.deletePasswordLabel">Contraseña actual de la cuenta web</span>
+        <input id="deleteAccountPassword" type="password" autocomplete="current-password">
+      </label>
+
+      <label id="deleteJidField" class="field">
+        <span data-i18n="account.deleteJidLabel">Escribe tu dirección XMPP para confirmar</span>
+        <input id="deleteConfirmJid" type="text" autocomplete="off" class="mono">
+      </label>
+
+      <label class="checkbox-row">
+        <input id="deleteConfirmCheckbox" type="checkbox">
+        <span data-i18n="account.deleteConfirmLabel">Entiendo que esta acción es permanente.</span>
+      </label>
+
+      <div class="actions">
+        <button id="cancelDeleteBtn" type="button" class="btn btn-secondary" data-i18n="account.deleteCancelBtn">Cancelar</button>
+        <button id="confirmDeleteBtn" type="submit" class="btn btn-danger" data-i18n="account.deleteConfirmBtn">Eliminar cuenta permanentemente</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="../config.js"></script>
   <script type="module" src="./account.js"></script>
