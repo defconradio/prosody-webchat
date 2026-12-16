@@ -80,6 +80,11 @@ python3 scripts/serve.py
 
 Then open `http://127.0.0.1:8099` (or the selected port). This server binds only to loopback.
 
+The web client also adds two local MUC tools:
+
+- **Channel directory** in the group-chat menu discovers public rooms from the configured Prosody MUC service.
+- **Request voice** appears when a visitor joins a moderated room; moderators receive an approval action using XEP-0045 data forms.
+
 To exercise the full local stack:
 
 ```bash
