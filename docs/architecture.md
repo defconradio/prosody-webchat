@@ -55,6 +55,48 @@ Browser ──HTTPS──────────▶ GitHub Pages (serves web/ a
 - **Off-VPS (Firebase Auth & Firestore):** Email addresses, Google OAuth links, Firebase login credentials, permanent `users/{uid}` ↔ `handles/{localpart}` mapping, revoked-handle tombstones (`status: "revoked"`), and email cooldown records (`rate_limits/*`).
 - **On-VPS (`prosody_data` volume only — no local SQL auth DB):** Roster, MUC state, optional MAM archives (controlled by `MAM_RETENTION`), uploaded files (expiring after 7 days), and Prosody's salted password hashes (`internal_hashed`) for provisioned random XMPP app-passwords. Plaintext XMPP passwords are returned once and never stored.
 
+## Message retention and cleanup
+
+`MAM_RETENTION=off` is the production default. Prosody therefore does not load
+`mod_mam` or `mod_muc_mam`, so it does not create new 1:1 or room message
+archives. Messages still pass through Prosody for delivery, and an offline queue
+may hold an undelivered message temporarily until the recipient reconnects.
+
+OMEMO encrypts message **content** end to end. Prosody still sees connection and
+routing metadata such as JIDs, timestamps, room membership, transfer sizes, and
+client IPs. Without OMEMO, the server operator can also read message content
+while Prosody processes it. TLS/WSS alone protects the network hop; it is not
+end-to-end encryption.
+
+HTTP-upload files expire after 7 days through Prosody's file-share module.
+Account deletion is handled by the revocation sync described below, not by the
+message-retention setting.
+
+## Scheduled jobs
+
+There are two operating-system cron jobs:
+
+```cron
+*/10 * * * * cd <repo> && ./scripts/xmpp-ctl.sh sync-revocations >> <repo>/logs/sync-revocations.log 2>&1
+17 3 * * * cd <repo> && ./scripts/backup.sh backup >> <repo>/logs/backup.log 2>&1
+```
+
+- The 10-minute job synchronizes disabled/deleted Firebase users into Prosody.
+  It deletes/revokes accounts and disconnects active sessions; it does
+  **not** purge ordinary chat messages.
+- The 03:17 job creates an encrypted backup and the backup script prunes local
+  archives to the configured retention count (14 by default).
+
+There is no operating-system cron job for MAM deletion. When a finite
+`MAM_RETENTION` duration is explicitly enabled, Prosody's own daily
+`mod_mam` cleanup task deletes expired archive entries. When `MAM_RETENTION=off`,
+that module is not loaded and no MAM cleanup task runs.
+
+Changing MAM from a finite duration to `off` stops future archiving but does not
+magically erase existing files or historical encrypted backups. A migration to
+off should therefore purge the old Prosody archive stores, create one clean
+backup, and delete older backups that still contain archived messages.
+
 ## Internal provisioning API
 
 `server/modules/mod_internal_provision.lua` calls Prosody core `core.usermanager` with constant-time Bearer token verification (`util.hashes.equals`) against `PROSODY_ADMIN_TOKEN`. Stock `mod_http_admin_api` was intentionally not used because upstream `PUT /users/*` does not create users or set passwords (it only manages invites, roles, display names, and enabled flags).

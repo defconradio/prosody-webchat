@@ -279,7 +279,7 @@ Commands:
   verify <file>     Decrypt an archive and check its structure and checksum
   restore <file>    Restore prosody_data from an archive (stops prosody first)
 
-See docs/auth-setup.md for the full backup and restore procedure.
+See README.md, TODO.md, and the operator's private deployment runbook for the full backup and restore procedure.
 USAGE
     exit 1
     ;;

@@ -43,11 +43,13 @@ Rulesets and how to inspect them: [`docs/ruleset.md`](docs/ruleset.md),
 - **Scoped security headers:** Converse.js on `/` runs with strictly self-hosted scripts (`script-src 'self'`). Firebase Auth, Google Sign-In, and optional Cloudflare Turnstile SDK scripts are isolated to `/account/`. Unused `/http-bind` (BOSH) and internal `/internal_provision/*` return `404` at Caddy.
 - **Bot & abuse controls:** Persistent Firestore cooldowns for verification and reset emails (survive restarts), generic `200` on password reset to avoid email enumeration, per-IP sliding-window limits, `verifyIdToken(idToken, true)` revocation checking, and built-in Cloudflare Turnstile support.
 - **Revocation sync:** `./scripts/xmpp-ctl.sh sync-revocations` removes disabled/deleted Firebase users from Prosody, disconnects active sessions, and tombstones their handle as `status: "revoked"` permanently.
-- **Configurable chat retention:** Set `MAM_RETENTION` in `.env` (default `1w`, or `off` to disable server-side archiving).
+- **Privacy-first chat retention:** `MAM_RETENTION` defaults to `off`, so Prosody does not retain message archives. Set an explicit duration only if server-side history is intentionally required.
 
 ## Quick start (VPS)
 
-See [`docs/auth-setup.md`](docs/auth-setup.md) for the exact Firebase, Google OAuth callback URI, Firestore rules, Resend SPF/DKIM/DMARC, and Turnstile steps.
+Use [`.env.example`](.env.example), [`docker-compose.yml`](docker-compose.yml), and the
+operator's private deployment runbook for Firebase, Google OAuth, Firestore,
+Resend SPF/DKIM/DMARC, Turnstile, and DNS setup.
 
 ```bash
 git clone https://github.com/defconradio/prosody-webchat.git
@@ -113,4 +115,5 @@ node --test scripts/session-state.test.mjs scripts/evaluation.test.mjs \
 The same commands run in CI via the required `quality-gate / quality-gate` check
 ([`.github/workflows/evaluation.yml`](.github/workflows/evaluation.yml)).
 
-See [`docs/architecture.md`](docs/architecture.md), [`docs/auth-setup.md`](docs/auth-setup.md), and [`TODO.md`](TODO.md) for more details.
+See [`docs/architecture.md`](docs/architecture.md) and [`TODO.md`](TODO.md) for
+public architecture and project status.

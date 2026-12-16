@@ -39,7 +39,7 @@ services:
       ADMIN_JID: ${ADMIN_JID:?Set ADMIN_JID in .env}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}
       ALLOW_S2S: ${ALLOW_S2S:-false}
-      MAM_RETENTION: ${MAM_RETENTION:-1w}
+      MAM_RETENTION: ${MAM_RETENTION:-off}
       PROSODY_ADMIN_TOKEN: ${PROSODY_ADMIN_TOKEN:?Set a random 32+ char PROSODY_ADMIN_TOKEN in .env}
     entrypoint: ["/bin/sh", "/etc/prosody/entrypoint.sh"]
     volumes:
