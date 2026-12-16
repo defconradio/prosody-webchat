@@ -507,9 +507,9 @@ body.converse-authenticated .app-main > converse-root {
 
 .conversejs #controlbox converse-brand-logo converse-logo {
   display: block;
-  width: 13rem;
+  width: 16rem;
   max-width: 100%;
-  height: 11.5rem;
+  height: 14.25rem;
   margin: 0 auto;
   background: url("./latam.svg") center / contain no-repeat;
 }
@@ -632,8 +632,8 @@ body.converse-authenticated .app-main > converse-root {
   }
 
   .conversejs #controlbox converse-brand-logo converse-logo {
-    width: 10.5rem;
-    height: 9.25rem;
+    width: 12.5rem;
+    height: 11.1rem;
   }
 }
 
