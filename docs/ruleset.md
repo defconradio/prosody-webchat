@@ -19,7 +19,7 @@ actually lives, how to verify it, and what this repository's hook layer adds on 
 | Least-privilege agent tool lists | [`../.github/agents/*.agent.md`](../.github/agents/) | preventive | ✅ (`read`/`search` reviewers, `execute` verifier only) |
 | `preToolUse` push guardrail | [`../.github/hooks/pre-tool-policy.json`](../.github/hooks/pre-tool-policy.json) | preventive | ✅ deny protected-ref / unprovable refspec |
 | `postToolUse` activity audit line | same config + [`post-tool-observe.sh`](../.github/hooks/scripts/post-tool-observe.sh) | detective | ✅ CI summary / `temp/agent-audit.log` |
-| Quality gate (syntax + client suite + bridge suite + 4 domain slices) | [`../.github/workflows/evaluation.yml`](../.github/workflows/evaluation.yml) | detective | ✅ required check |
+| Quality gate (syntax + client configuration/i18n/accessibility tests + bridge suite + 4 domain slices) | [`../.github/workflows/evaluation.yml`](../.github/workflows/evaluation.yml) | detective | ✅ required check |
 | CodeQL (`javascript-typescript`) | [`../.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) | detective | ✅ required check |
 | Dependency review (Dependabot, `github-actions` + `npm`) | [`../.github/dependabot.yml`](../.github/dependabot.yml) | detective | ✅ weekly |
 | Coordination conflict prevention | [`../.github/workflows/orchestration.yml`](../.github/workflows/orchestration.yml) | preventive | ✅ disjoint ownership + concurrency |

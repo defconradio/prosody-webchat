@@ -26,8 +26,12 @@ The branch ruleset on `main` requires two contexts:
 
 | Check | What it does |
 |---|---|
-| `quality-gate / quality-gate` | `node --check` over every JS file, plus the client suite, the auth-bridge suite, and the four GH-600 domain slices |
-| `analyze (javascript-typescript)` | CodeQL `javascript-typescript` scanning (the credential-handling risk surface) |
+| `quality-gate / quality-gate` | Syntax-checks the web client, Account Portal, auth-bridge, accessibility, and GH-600 scripts; runs the client configuration, i18n, and static accessibility tests, the auth-bridge suite, and the four GH-600 domain slices |
+| `analyze (javascript-typescript)` | CodeQL `javascript-typescript` analysis |
+
+These exact context names are required for pull requests targeting `main`. If a check shows
+"Expected — waiting for status", verify that its workflow ran and reported the matching name; do
+not change the ruleset to work around a missing check.
 
 Rulesets and how to inspect them: [`docs/ruleset.md`](docs/ruleset.md),
 [`docs/ruleset-ui.md`](docs/ruleset-ui.md), [`docs/ruleset-api.md`](docs/ruleset-api.md).
@@ -121,7 +125,7 @@ docker compose -f docker-compose.yml -f docker-compose.source.yml up -d --build
 ```bash
 node --check web/config.js web/bootstrap.js web/main.js web/account/account.js
 node --check auth-bridge/src/*.mjs
-node --test scripts/converse-config.test.mjs
+node --test scripts/converse-config.test.mjs scripts/i18n.test.mjs scripts/a11y-static.test.mjs
 npm --prefix auth-bridge test
 
 # GH-600 domain slices (zero dependencies, deterministic)
@@ -129,8 +133,10 @@ node --test scripts/session-state.test.mjs scripts/evaluation.test.mjs \
                scripts/orchestration.test.mjs scripts/guardrails.test.mjs
 ```
 
-The same commands run in CI via the required `quality-gate / quality-gate` check
-([`.github/workflows/evaluation.yml`](.github/workflows/evaluation.yml)).
+CI also syntax-checks the client, bridge, accessibility, and GH-600 scripts. These test commands run
+in the required `quality-gate / quality-gate` check
+([`.github/workflows/evaluation.yml`](.github/workflows/evaluation.yml)); CodeQL runs as
+`analyze (javascript-typescript)` ([`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)).
 
 See [`docs/architecture.md`](docs/architecture.md) and [`TODO.md`](TODO.md) for
 public architecture and project status.
