@@ -20,6 +20,14 @@ Agentic-development structure per **GH-600: Developing in Agentic AI Systems** �
 | **Domain 5: Orchestrate Multi-Agent Coordination** | ✅ Implemented | [Orchestration workflow](.github/workflows/orchestration.yml), [Orchestrator agent](.github/agents/coordination-orchestrator.agent.md), [Coordination instructions](.github/instructions/multi-agent-coordination.instructions.md), [Handoff skill](.github/skills/multi-agent-handoff/SKILL.md), [Coordination slice](scripts/orchestration.mjs), [Consolidation CLI](scripts/orchestrate.mjs), [Domain 5 guide](docs/GH-600-Domain-5-Multi-Agent-Guide.md) |
 | **Domain 6: Implement Guardrails and Accountability** | ✅ Implemented | [Ruleset](docs/ruleset.json) (2 required checks, 1 approval, strict, maintainer/collaborator bypass), [Hook policy](.github/hooks/pre-tool-policy.json), [Push guardrail](.github/hooks/scripts/pre-tool-policy.sh), [Activity observer](.github/hooks/scripts/post-tool-observe.sh), [Guardrails instructions](.github/instructions/guardrails-accountability.instructions.md), [Recovery skill](.github/skills/stalled-agent-recovery/SKILL.md), [Guardrails slice](scripts/guardrails.mjs), [Control inventory](docs/ruleset.md), [Domain 6 guide](docs/GH-600-Domain-6-Guardrails-Accountability-Guide.md) |
 
+### CI triggers
+
+[Agent Orchestration](.github/workflows/orchestration.yml) and
+[Durable State Handoff](.github/workflows/durable-state.yml) run automatically
+on pull requests to `main`. To run either on a branch without opening a PR,
+select it under **Actions → Run workflow**. This web client and server stack
+have no iOS build or macOS runner.
+
 ### Required checks
 
 The branch ruleset on `main` requires two contexts:
